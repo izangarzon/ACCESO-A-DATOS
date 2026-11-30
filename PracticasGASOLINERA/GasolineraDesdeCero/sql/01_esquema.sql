@@ -165,6 +165,47 @@ CREATE TABLE condicion_jefe_estacion (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
   COMMENT = 'Nivel para operaciones excepcionales en un periodo de jefe de estación.';
 
+-- Clientes registrados. Las personas que compran sin registrarse no crean fila aquí;
+-- el futuro ticket tendrá cliente_id nullable para representar esas ventas.
+-- Criterio de contacto: al menos uno de los dos medios (teléfono o email).
+-- Ninguno es obligatorio por separado, pero no se permite que falten los dos:
+-- así se puede localizar al cliente sin exigirle un dato que quizá no tiene.
+CREATE TABLE cliente (
+    id INT NOT NULL AUTO_INCREMENT,
+    codigo VARCHAR(20) NOT NULL COMMENT 'Referencia de negocio única del cliente.',
+    nombre VARCHAR(100) NOT NULL,
+    telefono VARCHAR(20) NULL,
+    email VARCHAR(150) NULL,
+    matricula VARCHAR(20) NULL COMMENT 'Matrícula opcional, heredada de la aplicación CSV/JSON.',
+    CONSTRAINT pk_cliente PRIMARY KEY (id),
+    CONSTRAINT uq_cliente_codigo UNIQUE (codigo),
+    CONSTRAINT ck_cliente_contacto CHECK (telefono IS NOT NULL OR email IS NOT NULL)
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Clientes registrados; las compras anónimas no se guardan aquí.';
+
+-- Tarjetas de fidelización. Se pueden registrar lotes antes de entregarlos:
+-- cliente_id y fecha_asignacion quedan NULL hasta que se asigna un titular.
+-- UNIQUE(cliente_id) permite varios NULL en MySQL, pero impide dos tarjetas
+-- para un mismo cliente. numero es la referencia de negocio; id es la clave técnica.
+CREATE TABLE tarjeta_fidelizacion (
+    id INT NOT NULL AUTO_INCREMENT,
+    numero VARCHAR(30) NOT NULL COMMENT 'Número único impreso en la tarjeta.',
+    fecha_emision DATE NOT NULL COMMENT 'Fecha de registro del lote.',
+    cliente_id INT NULL COMMENT 'NULL mientras la tarjeta no se ha entregado.',
+    fecha_asignacion DATE NULL COMMENT 'NULL mientras la tarjeta no se ha entregado.',
+    CONSTRAINT pk_tarjeta_fidelizacion PRIMARY KEY (id),
+    CONSTRAINT uq_tarjeta_numero UNIQUE (numero),
+    CONSTRAINT uq_tarjeta_cliente UNIQUE (cliente_id),
+    CONSTRAINT ck_tarjeta_estado CHECK (
+        (cliente_id IS NULL AND fecha_asignacion IS NULL)
+        OR (cliente_id IS NOT NULL AND fecha_asignacion IS NOT NULL
+            AND fecha_asignacion >= fecha_emision)
+    ),
+    CONSTRAINT fk_tarjeta_cliente FOREIGN KEY (cliente_id)
+        REFERENCES cliente (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Tarjetas de fidelización, con titular opcional.';
+
 -- Reglas que NO quedan garantizadas únicamente por restricciones SQL:
 -- 1. Alta conjunta estación + ficha. MySQL no permite que ambas tablas tengan entre sí
 --    una FK obligatoria sin caer en referencias circulares imposibles de cargar.
@@ -179,3 +220,5 @@ CREATE TABLE condicion_jefe_estacion (
 --    ciclos indirectos. Empleado.setSupervisor recorre la cadena y los rechaza.
 -- 5. Cada asignación debe tener la fila de condición de su tipo. No se puede exigir
 --    con FK entre varias tablas; la aplicación lo garantizará al dar de alta.
+-- 6. Las ventas sin cliente registrado no tendrán fila en cliente. El futuro ticket
+--    deberá permitir cliente_id NULL y no inventar un cliente anónimo.

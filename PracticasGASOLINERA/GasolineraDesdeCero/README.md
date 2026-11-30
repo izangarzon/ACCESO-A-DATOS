@@ -14,7 +14,8 @@ Esta es la **fase 1**: diseño relacional, clases del dominio y registro automá
 ## Organización del proyecto
 
 - `src/`: aplicación original en el paquete por defecto (`Main`, `Gasolinera`, `Cliente`, `Pago`, interfaces y almacenamientos CSV/JSON).
-- `src/gasolinera/dominio/`: modelo nuevo de la ampliación. Estaciones (`Estacion`, `ConfiguracionFacturacion`, `Surtidor`, `TipoCombustible`, `EstadoServicio`, `DemostracionEstaciones`) y personal (`Empleado`, `Funcion`, `Cajero`, `Expendedor`, `ResponsableTienda`, `JefeEstacion`, `TipoFuncion`, `AsignacionFuncion`, `CondicionFuncion`, `CondicionCajero`, `CondicionExpendedor`, `CondicionResponsableTienda`, `CondicionJefeEstacion`, `DemostracionPersonal`), además de `Validaciones`.
+- `src/gasolinera/dominio/`: modelo nuevo de la ampliación. Estaciones (`Estacion`, `ConfiguracionFacturacion`, `Surtidor`, `TipoCombustible`, `EstadoServicio`, `DemostracionEstaciones`); personal (`Empleado`, `Funcion`, `Cajero`, `Expendedor`, `ResponsableTienda`, `JefeEstacion`, `TipoFuncion`, `AsignacionFuncion`, `CondicionFuncion`, `CondicionCajero`, `CondicionExpendedor`, `CondicionResponsableTienda`, `CondicionJefeEstacion`, `DemostracionPersonal`); clientes y tarjetas (`Cliente`, `TarjetaFidelizacion`, `DemostracionClientes`); además de `Validaciones`.
+  El `Cliente` de este paquete es una clase nueva: no sustituye al `Cliente` del paquete por defecto que usan los almacenamientos CSV/JSON.
 - `src/gasolinera/persistencia/`: espacio reservado para la fase JDBC. Todavía no existe.
 - `sql/`: scripts MySQL.
 
@@ -40,7 +41,7 @@ Esta es la **fase 1**: diseño relacional, clases del dominio y registro automá
 
 Se ejecutan en este orden sobre un entorno vacío:
 
-1. `sql/01_esquema.sql`: crea `gasolinera_mysql`, las tablas de estaciones (`estacion`, `configuracion_facturacion`, `surtidor`) y las de personal (`empleado`, `funcion`, `asignacion_funcion`, `condicion_cajero`, `condicion_expendedor`, `condicion_responsable_tienda`, `condicion_jefe_estacion`). **Ya creado; todavía no ejecutado contra MySQL.**
+1. `sql/01_esquema.sql`: crea `gasolinera_mysql`, las tablas de estaciones (`estacion`, `configuracion_facturacion`, `surtidor`), de personal (`empleado`, `funcion`, `asignacion_funcion`, `condicion_cajero`, `condicion_expendedor`, `condicion_responsable_tienda`, `condicion_jefe_estacion`) y de clientes (`cliente`, `tarjeta_fidelizacion`). **Ya creado; todavía no ejecutado contra MySQL.**
 2. `sql/02_triggers.sql`: trigger del historial de precios. Pendiente.
 3. `sql/03_datos.sql`: datos de ejemplo. Pendiente.
 4. `sql/04_comprobaciones.sql`: consultas y pruebas de restricciones. Pendiente.
@@ -49,12 +50,13 @@ Los scripts no desactivan claves foráneas.
 
 ## Compilación y demostración
 
-En IntelliJ se puede ejecutar `Main`, `gasolinera.dominio.DemostracionEstaciones` o `gasolinera.dominio.DemostracionPersonal`. Desde una terminal, situados en esta carpeta:
+En IntelliJ se puede ejecutar `Main`, `gasolinera.dominio.DemostracionEstaciones`, `gasolinera.dominio.DemostracionPersonal` o `gasolinera.dominio.DemostracionClientes`. Desde una terminal, situados en esta carpeta:
 
 ```text
 javac -encoding UTF-8 -d out src/*.java src/gasolinera/dominio/*.java
 java -cp out gasolinera.dominio.DemostracionEstaciones
 java -cp out gasolinera.dominio.DemostracionPersonal
+java -cp out gasolinera.dominio.DemostracionClientes
 ```
 
 La demostración de estaciones crea dos estaciones con su ficha de facturación y sus surtidores, reserva números de ticket y comprueba que se rechazan un número visible repetido, la retirada del último surtidor y una segunda ficha de facturación. La de personal se describe más abajo.
@@ -97,6 +99,36 @@ Todas son InnoDB con `utf8mb4`, PK `INT AUTO_INCREMENT` y `ON UPDATE RESTRICT ON
 
 `DemostracionPersonal` crea estaciones, catálogo de funciones y cinco empleados. Ana ejerce de cajera y expendedora a la vez; Luis fue jefe, pasó a responsable de tienda y volvió a ser jefe con otro nivel; Marta es cajera; un empleado no tiene funciones y otro tiene supervisor. Se comprueba que se rechazan cinco operaciones: un periodo de cajero solapado, supervisarse a sí mismo, un ciclo indirecto de supervisión, un empleado sin contacto y una condición que no corresponde a su función. Compila con Java 21 y termina sin errores.
 
+## Los clientes y las tarjetas de fidelización
+
+### Tablas SQL añadidas
+
+| Tabla | Columnas | Para qué sirve |
+| --- | --- | --- |
+| `cliente` | `id` (PK), `codigo` (único), `nombre`, `telefono`, `email`, `matricula` | Clientes registrados. El `codigo` es la referencia de negocio; `id` es la clave técnica. |
+| `tarjeta_fidelizacion` | `id` (PK), `numero` (único), `fecha_emision`, `cliente_id` (único, nullable), `fecha_asignacion` (nullable) | Tarjetas de un lote, con titular opcional. |
+
+Restricciones destacadas:
+
+- `ck_cliente_contacto CHECK (telefono IS NOT NULL OR email IS NOT NULL)`.
+- `uq_tarjeta_cliente UNIQUE (cliente_id)`: en MySQL varios `NULL` son permitidos, así que puede haber muchas tarjetas sin entregar, pero nunca dos tarjetas para el mismo cliente.
+- `ck_tarjeta_estado`: si no hay titular, no hay fecha de asignación; si lo hay, la fecha de asignación está informada y no puede ser anterior a la de emisión.
+- Las claves foráneas usan `ON UPDATE RESTRICT ON DELETE RESTRICT`, igual que en el resto del esquema.
+
+### Decisiones de diseño y justificación
+
+- **Criterio de contacto elegido:** al menos uno de los dos medios entre teléfono y email. Ninguno es obligatorio por separado, pero no se acepta que falten los dos. Así se puede localizar al cliente sin exigirle un dato que quizá no tiene. Es el mismo criterio que decidimos para los empleados, para no tener dos reglas distintas en el modelo. Está documentado con un comentario en `Cliente.setContacto(...)` y con otro en el script SQL.
+- **Matrícula opcional:** el enunciado no la pide, pero la aplicación CSV/JSON original la usa para buscar clientes y comprobar matrículas repetidas. La conservamos como dato opcional para no perder esa funcionalidad. No forma parte del contacto.
+- **Dos clases nuevas, sin tocar las originales:** `gasolinera.dominio.Cliente` y `TarjetaFidelizacion`. El `Cliente` del paquete por defecto y las interfaces `I_AlmacenamientoCliente` e `I_AlmacenamientoPago` siguen intactos.
+- **Relación con referencia en ambos lados:** `Cliente.tarjeta` y `TarjetaFidelizacion.titular` se mantienen coherentes en `Cliente.asignarTarjeta(...)` y `Cliente.liberarTarjeta()`. Antes de asignar se comprueba que el cliente no tenga ya tarjeta y que la tarjeta no tenga ya titular, de modo que no queda un estado a medias si falla la validación.
+- **Lotes sin clase adicional:** una tarjeta se crea con su número y su fecha de emisión, sin titular. Para registrar un lote basta con crear varias; no hace falta una clase `LoteTarjetas` que solo agruparía una lista.
+- **Liberar y reasignar:** `Cliente.liberarTarjeta()` devuelve la tarjeta al estado «sin titular», y entonces puede entregarse a otro cliente con una fecha posterior. No se guarda un histórico de titulares porque el enunciado no lo exige.
+- **Clientes anónimos:** una persona que compra sin registrarse no crea fila en `cliente`. Cuando se implementen las ventas, el ticket tendrá `cliente_id` nullable.
+
+### Verificación de la demostración
+
+`DemostracionClientes` crea tres clientes (uno con solo teléfono, otro con solo email y otro con ambos), registra un lote de tres tarjetas sin titular, entrega dos y comprueba que se rechazan cuatro operaciones: dar una segunda tarjeta a un cliente, asignar una tarjeta que ya tiene titular, asignar con fecha anterior a la emisión y crear un cliente sin ningún medio de contacto. Después libera una tarjeta y la reasigna a otro cliente. Compila con Java 21 y termina sin errores.
+
 ## Comprobación de que CSV y JSON siguen funcionando
 
 Se ha ejecutado un programa temporal **fuera del proyecto** que trabaja sobre copias de los ficheros en una carpeta temporal:
@@ -105,7 +137,7 @@ Se ha ejecutado un programa temporal **fuera del proyecto** que trabaja sobre co
 - JSON: los ficheros del proyecto están vacíos. Sobre copias vacías se da de alta 1 cliente y 1 pago con importe 12.34, y se vuelven a leer correctamente.
 - Los hashes SHA256 de `clientes.csv`, `pagos.csv`, `clientes.json` y `pagos.json` del proyecto son idénticos antes y después de la comprobación.
 
-También se ha compilado todo el proyecto con Java 21 y se han ejecutado `DemostracionEstaciones` y `DemostracionPersonal` sin errores.
+También se ha compilado todo el proyecto con Java 21 y se han ejecutado `DemostracionEstaciones`, `DemostracionPersonal` y `DemostracionClientes` sin errores.
 
 ## Pendiente
 
