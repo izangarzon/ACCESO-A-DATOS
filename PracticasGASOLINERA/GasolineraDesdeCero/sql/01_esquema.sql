@@ -232,6 +232,24 @@ CREATE TABLE producto (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
   COMMENT = 'Productos del catálogo, con modalidad fija y estado de comercialización.';
 
+-- Historial automático de cambios de precio. Lo escribe el trigger definido en
+-- 02_triggers.sql: la aplicación no inserta, edita ni borra estas filas.
+-- Se guardan el precio anterior y el nuevo para reconstruir la evolución.
+CREATE TABLE historial_precio (
+    id INT NOT NULL AUTO_INCREMENT,
+    producto_id INT NOT NULL,
+    precio_anterior DECIMAL(12,2) NOT NULL,
+    precio_nuevo DECIMAL(12,2) NOT NULL,
+    fecha_hora DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_historial_precio PRIMARY KEY (id),
+    CONSTRAINT ck_historial_precio_anterior CHECK (precio_anterior > 0),
+    CONSTRAINT ck_historial_precio_nuevo CHECK (precio_nuevo > 0),
+    CONSTRAINT ck_historial_precio_cambio CHECK (precio_anterior <> precio_nuevo),
+    CONSTRAINT fk_historial_precio_producto FOREIGN KEY (producto_id)
+        REFERENCES producto (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Cambios de precio registrados automáticamente por un trigger.';
+
 -- Proveedores. Solo se registran los que ya tienen algún acuerdo de suministro;
 -- los contactos todavía en negociación quedan fuera del catálogo.
 -- Criterio de contacto: al menos teléfono o email, igual que en clientes y empleados.
