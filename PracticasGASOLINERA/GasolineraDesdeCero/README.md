@@ -14,7 +14,7 @@ Esta es la **fase 1**: diseño relacional, clases del dominio y registro automá
 ## Organización del proyecto
 
 - `src/`: aplicación original en el paquete por defecto (`Main`, `Gasolinera`, `Cliente`, `Pago`, interfaces y almacenamientos CSV/JSON).
-- `src/gasolinera/dominio/`: modelo nuevo de la ampliación. Estaciones (`Estacion`, `ConfiguracionFacturacion`, `Surtidor`, `TipoCombustible`, `EstadoServicio`, `DemostracionEstaciones`); personal (`Empleado`, `Funcion`, `Cajero`, `Expendedor`, `ResponsableTienda`, `JefeEstacion`, `TipoFuncion`, `AsignacionFuncion`, `CondicionFuncion`, `CondicionCajero`, `CondicionExpendedor`, `CondicionResponsableTienda`, `CondicionJefeEstacion`, `DemostracionPersonal`); clientes y tarjetas (`Cliente`, `TarjetaFidelizacion`, `DemostracionClientes`); tienda (`Producto`, `ProductoEnvasado`, `ProductoGranel`, `ModalidadProducto`, `EstadoProducto`, `LineaTicket`, `DemostracionProductos`); proveedores (`Proveedor`, `AcuerdoSuministro`, `DemostracionProveedores`); campañas (`Campania`, `InscripcionCampania`, `DemostracionCampanias`); además de `Validaciones`.
+- `src/gasolinera/dominio/`: modelo nuevo de la ampliación. Estaciones (`Estacion`, `ConfiguracionFacturacion`, `Surtidor`, `TipoCombustible`, `EstadoServicio`, `DemostracionEstaciones`); personal (`Empleado`, `Funcion`, `Cajero`, `Expendedor`, `ResponsableTienda`, `JefeEstacion`, `TipoFuncion`, `AsignacionFuncion`, `CondicionFuncion`, `CondicionCajero`, `CondicionExpendedor`, `CondicionResponsableTienda`, `CondicionJefeEstacion`, `DemostracionPersonal`); clientes y tarjetas (`Cliente`, `TarjetaFidelizacion`, `DemostracionClientes`); tienda (`Producto`, `ProductoEnvasado`, `ProductoGranel`, `ModalidadProducto`, `EstadoProducto`, `LineaTicket`, `DemostracionProductos`); proveedores (`Proveedor`, `AcuerdoSuministro`, `DemostracionProveedores`); campañas (`Campania`, `InscripcionCampania`, `DemostracionCampanias`); ventas (`Venta`, `LineaVenta`, `Cobro`, `EstadoVenta`, `MedioPago`, `DemostracionVentas`); devoluciones (`Devolucion`, `DemostracionDevoluciones`); incidencias (`Incidencia`, `EstadoIncidencia`, `DemostracionIncidencias`); además de `Validaciones`.
   El `Cliente` de este paquete es una clase nueva: no sustituye al `Cliente` del paquete por defecto que usan los almacenamientos CSV/JSON.
 - `src/gasolinera/persistencia/`: espacio reservado para la fase JDBC. Todavía no existe.
 - `sql/`: scripts MySQL.
@@ -41,7 +41,7 @@ Esta es la **fase 1**: diseño relacional, clases del dominio y registro automá
 
 Se ejecutan en este orden sobre un entorno vacío:
 
-1. `sql/01_esquema.sql`: crea `gasolinera_mysql`, las tablas de estaciones (`estacion`, `configuracion_facturacion`, `surtidor`), de personal (`empleado`, `funcion`, `asignacion_funcion`, `condicion_cajero`, `condicion_expendedor`, `condicion_responsable_tienda`, `condicion_jefe_estacion`) , de clientes (`cliente`, `tarjeta_fidelizacion`), de tienda (`producto`), de proveedores (`proveedor`, `acuerdo_suministro`) y de campañas (`campania`, `inscripcion_campania`). **Ya creado; todavía no ejecutado contra MySQL.**
+1. `sql/01_esquema.sql`: crea `gasolinera_mysql`, las tablas de estaciones (`estacion`, `configuracion_facturacion`, `surtidor`), de personal (`empleado`, `funcion`, `asignacion_funcion`, `condicion_cajero`, `condicion_expendedor`, `condicion_responsable_tienda`, `condicion_jefe_estacion`) , de clientes (`cliente`, `tarjeta_fidelizacion`), de tienda (`producto`), de proveedores (`proveedor`, `acuerdo_suministro`) y de campañas (`campania`, `inscripcion_campania`) y de ventas (`venta`, `linea_venta`, `cobro`, `devolucion`, `incidencia`). **Ya creado; todavía no ejecutado contra MySQL.**
 2. `sql/02_triggers.sql`: trigger del historial de precios. Pendiente.
 3. `sql/03_datos.sql`: datos de ejemplo. Pendiente.
 4. `sql/04_comprobaciones.sql`: consultas y pruebas de restricciones. Pendiente.
@@ -50,7 +50,7 @@ Los scripts no desactivan claves foráneas.
 
 ## Compilación y demostración
 
-En IntelliJ se puede ejecutar `Main`, `gasolinera.dominio.DemostracionEstaciones`, `gasolinera.dominio.DemostracionPersonal`, `gasolinera.dominio.DemostracionClientes`, `gasolinera.dominio.DemostracionProductos`, `gasolinera.dominio.DemostracionProveedores` o `gasolinera.dominio.DemostracionCampanias`. Desde una terminal, situados en esta carpeta:
+En IntelliJ se puede ejecutar `Main`, `gasolinera.dominio.DemostracionEstaciones`, `gasolinera.dominio.DemostracionPersonal`, `gasolinera.dominio.DemostracionClientes`, `gasolinera.dominio.DemostracionProductos`, `gasolinera.dominio.DemostracionProveedores`, `gasolinera.dominio.DemostracionCampanias`, `gasolinera.dominio.DemostracionVentas`, `gasolinera.dominio.DemostracionDevoluciones` o `gasolinera.dominio.DemostracionIncidencias`. Desde una terminal, situados en esta carpeta:
 
 ```text
 javac -encoding UTF-8 -d out src/*.java src/gasolinera/dominio/*.java
@@ -60,6 +60,9 @@ java -cp out gasolinera.dominio.DemostracionClientes
 java -cp out gasolinera.dominio.DemostracionProductos
 java -cp out gasolinera.dominio.DemostracionProveedores
 java -cp out gasolinera.dominio.DemostracionCampanias
+java -cp out gasolinera.dominio.DemostracionVentas
+java -cp out gasolinera.dominio.DemostracionDevoluciones
+java -cp out gasolinera.dominio.DemostracionIncidencias
 ```
 
 La demostración de estaciones crea dos estaciones con su ficha de facturación y sus surtidores, reserva números de ticket y comprueba que se rechazan un número visible repetido, la retirada del último surtidor y una segunda ficha de facturación. La de personal se describe más abajo.
@@ -230,6 +233,108 @@ La fecha de inscripción debe estar entre `fecha_inicio` y `fecha_fin` de la cam
 
 `DemostracionCampanias` crea tres campañas (una sin inscritos) y tres clientes. Inscribe a Ana en dos campañas, a Luis en una y a Marta en otra, y muestra que Marta está inscrita sin tener tarjeta. Comprueba que se rechazan cinco operaciones: inscribir dos veces al mismo cliente, inscribir antes del inicio, inscribir después del fin, crear una campaña con la fecha de fin anterior a la de inicio y cambiar las fechas de una campaña dejándolas mal. Las inscripciones conservan su fecha (`2026-06-15`, `2026-07-02`, `2026-12-05` y `2026-12-20`). Compila con Java 21 y termina sin errores.
 
+## Las ventas y sus pagos
+
+### Tablas SQL añadidas
+
+| Tabla | Columnas | Para qué sirve |
+| --- | --- | --- |
+| `venta` | `id` (PK), `referencia_ticket` (única), `estacion_id` (FK), `empleado_id` (FK), `cliente_id` (FK nullable), `fecha_hora`, `estado`, `importe_total` | Ticket de tienda: dónde y quién lo registró, cliente opcional, estado del cobro y total copiado. |
+| `linea_venta` | `id` (PK), `venta_id` (FK), `producto_id` (FK), `numero_orden`, `cantidad`, `precio_unitario`, `importe` | Línea del ticket con el precio y el importe realmente cobrados. |
+| `cobro` | `id` (PK), `venta_id` (FK), `importe`, `fecha_hora`, `medio_pago` | Cobro parcial o total de una venta. |
+
+Restricciones destacadas:
+
+- `uq_venta_referencia UNIQUE (referencia_ticket)`: una referencia de ticket única en la empresa.
+- `ck_venta_estado CHECK (estado IN ('BORRADOR', 'PENDIENTE_PAGO', 'PAGADA'))` y `ck_venta_importe CHECK (importe_total >= 0)`.
+- `cliente_id` es nullable: una compra anónima no crea fila en `cliente` ni inventa un cliente genérico.
+- `uq_linea_venta_orden UNIQUE (venta_id, numero_orden)`: dentro de un ticket no se repite el orden.
+- `ck_linea_venta_cantidad`, `ck_linea_venta_precio` y `ck_linea_venta_importe`: todos mayores que cero.
+- `ck_cobro_medio CHECK (medio_pago IN ('EFECTIVO', 'TARJETA', 'TRANSFERENCIA'))`.
+- Las claves foráneas usan `ON UPDATE RESTRICT ON DELETE RESTRICT`: no se borra una venta con líneas ni cobros.
+
+### Decisiones de diseño y justificación
+
+- **Cobro nuevo, `Pago` intacto.** Por decisión tuya, `Pago` (`id`, `cliente`, `fecha`, `importe`, `litros`, `combustible`) sigue siendo de combustible y lo usan los almacenamientos CSV y JSON. `Cobro` es una clase nueva de tienda con venta, importe, fecha y hora y medio de pago. No se reinterpretan los pagos antiguos y las interfaces `I_AlmacenamientoCliente` e `I_AlmacenamientoPago` siguen sin cambios.
+- **Tres estados.** Decisión tuya: `Venta` nace en `BORRADOR`; `registrar()` exige al menos una línea y pasa a `PENDIENTE_PAGO`; `confirmarPago()` exige que la suma de cobros iguale el total y pasa a `PAGADA`. Un carrito vacío se queda en borrador, así que todavía no es una venta registrada (nota 10 del script).
+- **Total copiado en la venta.** Decisión tuya: `importeTotal` se calcula al registrar y se guarda en la venta. Comparar los cobros con ese total es directo y no depende de lo que pase después en el catálogo.
+- **`LineaVenta`, no `LineaTicket`.** Decisión tuya: `LineaTicket` sigue siendo una vista previa que usa el precio vigente; `LineaVenta` guarda su propio `precioUnitario` e `importe`. Si el catálogo cambia, los tickets anteriores no se recalculan y no se busca un precio antiguo en un historial.
+- **Un número de orden por ticket.** `Venta.agregarLinea(...)` comprueba `tieneLineaConOrden(...)` y solo permite líneas en `BORRADOR`. En SQL lo garantiza `uq_linea_venta_orden`.
+- **Venta anónima.** El constructor acepta `cliente == null` y `getResumen()` muestra «anónimo». En la tabla, `cliente_id` admite `NULL`.
+- **Cobros parciales y tres medios.** `registrarCobro(...)` solo admite cobros con la venta pendiente; `totalCobrado()` los suma y `getImportePendiente()` muestra lo que falta. Decisión tuya: `MedioPago` tiene `EFECTIVO`, `TARJETA` y `TRANSFERENCIA`, con el mismo `CHECK` en SQL.
+- **Código sencillo.** Solo se añaden getters y métodos de consulta necesarios; no hay historial de estados ni borrado de ventas, porque el enunciado no lo pide.
+
+### Reglas que MySQL no garantiza por sí solo
+
+10. Una venta registrada debe tener al menos una línea y los números de orden no deben repetirse. La `UNIQUE` cubre lo segundo; `Venta.registrar()` comprueba lo primero y la fase JDBC insertará venta y líneas en una sola transacción.
+11. Al confirmar el pago, la suma de cobros debe coincidir con el importe total. Lo valida `Venta.confirmarPago()` y se repetirá dentro de la transacción JDBC.
+
+### Verificación de la demostración
+
+`DemostracionVentas` crea una venta con cliente y dos líneas (`2 x 3.50 = 7.00` y `1.25 x 7.19 = 8.99`, total `15.99 €`), una venta vacía y una venta anónima. Después cambia los precios del catálogo y comprueba que el ticket sigue con `15.99 €`. Comprueba que se rechazan cuatro operaciones: registrar la venta vacía («al menos una línea»), repetir «número de orden», confirmar el pago sin coincidir («debe coincidir») y cobrar una vez «ya está pagada». Termina con la venta `PAGADA` y dos cobros (`10.00` en efectivo y `5.99` con tarjeta), y con la venta anónima pagada por transferencia. Compila con Java 21 y termina sin errores.
+
+## Las devoluciones
+
+### Tabla SQL añadida
+
+| Tabla | Columnas | Para qué sirve |
+| --- | --- | --- |
+| `devolucion` | `id` (PK), `linea_venta_id` (FK), `empleado_id` (FK), `cantidad`, `motivo`, `fecha_hora`, `importe_reintegrado`, `apta_venta` | Devolución de una línea concreta, con quién la gestionó y cuánto se reintegró. |
+
+Restricciones destacadas:
+
+- `ck_devolucion_cantidad CHECK (cantidad > 0)` y `ck_devolucion_importe CHECK (importe_reintegrado >= 0)`.
+- `apta_venta TINYINT(1) NOT NULL DEFAULT 0`: si el producto se puede volver a vender.
+- Las claves foráneas usan `ON UPDATE RESTRICT ON DELETE RESTRICT`. No hay una tabla de cabecera: cada línea devuelta genera su propia fila.
+
+### Decisiones de diseño y justificación
+
+- **Sobre una línea, sin documento agrupador.** `Devolucion` apunta a una `LineaVenta` concreta y a un `Empleado`. No hay clase ni tabla «devolución global», porque el enunciado no la exige.
+- **Solo ventas pagadas.** El constructor comprueba `linea.getVenta().getEstado() == PAGADA`. Una venta pendiente de pago no admite devoluciones.
+- **Acumulado en la línea.** Decisión tuya: `LineaVenta` guarda sus devoluciones y ofrece `cantidadDevuelta()`, `importeReintegrado()` y `puedeDevolver(cantidad)`. Así varias devoluciones parciales sucesivas nunca superan la cantidad comprada (nota 12 del script).
+- **Reintegro proporcional con tope.** Decisión tuya: `cantidad × precioUnitario` usando el precio cobrado en la venta, redondeo `HALF_UP` a 2 decimales con `Validaciones.redondearImporte(...)` y un `min(...)` con el importe que aún queda por reintegrar en la línea. En el ejemplo, `1.25 kg` a `7.19 €` son `8.99 €`: las devoluciones reintegran `3.60`, `2.16` y `3.23`. La última sería `3.24` por redondeo, pero solo quedaban `3.23`.
+- **`validarCantidad(...)` pasa a pública.** Decisión tuya: solo cambia la visibilidad en `Producto`, `ProductoEnvasado` y `ProductoGranel`, sin tocar la lógica. Devolución y `LineaVenta` reutilizan la misma regla: enteros para envasados y los decimales de `precision_pesada` para graneles.
+- **La línea original no se modifica.** La devolución se apunta en la lista de la línea, pero `cantidad`, `precioUnitario` e `importe` siguen siendo los de la venta. `aptaParaVenta` queda guardado por separado.
+
+### Reglas que MySQL no garantiza por sí solo
+
+12. La cantidad total devuelta no puede superar la comprada y el reintegro nunca supera el importe pendiente de la línea. Lo comprueban `LineaVenta` y `Devolucion` en Java; las operaciones simultáneas se abordarán en una fase posterior (documentado como nota 12 en `01_esquema.sql`).
+
+### Verificación de la demostración
+
+`DemostracionDevoluciones` prepara una venta pagada con un granel (`1.25 kg` a `7.19 €`) y una bolsa (`2 x 3.50 €`), cambia los precios del catálogo después y registra cuatro devoluciones: tres parciales del granel (`0.50`, `0.30` y `0.45 kg`) y una de `1` bolsa. Comprueba que se rechazan tres operaciones: devolver «más de lo comprado», devolver media bolsa (la cantidad debe ser «entero») y devolver de una «venta pagada» (una venta que aún no lo está). El granel reintegra `3.60 + 2.16 + 3.23 = 8.99 €`, su línea sigue con `1.25 kg` a `7.19 €` y las bolsas devueltas se marcan como aptas para vender. Compila con Java 21 y termina sin errores.
+
+## Las incidencias de trabajo
+
+### Tabla SQL añadida
+
+| Tabla | Columnas | Para qué sirve |
+| --- | --- | --- |
+| `incidencia` | `id` (PK), `referencia` (única), `estacion_id` (FK), `empleado_responsable_id` (FK nullable), `descripcion`, `fecha_hora_apertura`, `estado` | Incidencia de una estación con su responsable actual. |
+
+Restricciones destacadas:
+
+- `uq_incidencia_referencia UNIQUE (referencia)`: referencia única, igual que en los tickets.
+- `ck_incidencia_estado CHECK (estado IN ('ABIERTA', 'EN_CURSO', 'RESUELTA'))`.
+- `ck_incidencia_responsable`: con estado `ABIERTA` no hay responsable; con `EN_CURSO` o `RESUELTA` tiene que haberlo.
+- Las claves foráneas usan `ON UPDATE RESTRICT ON DELETE RESTRICT`.
+
+### Decisiones de diseño y justificación
+
+- **Tres estados.** Decisión tuya: `EstadoIncidencia` tiene `ABIERTA`, `EN_CURSO` y `RESUELTA`. Se abre sin responsable; `asignarResponsable(...)` pasa a `EN_CURSO`; `resolver()` pasa a `RESUELTA`. `liberarResponsable()` devuelve la incidencia a `ABIERTA` y sin responsable.
+- **Solo el responsable actual.** Hay un único campo `responsable`. Si se cambia de persona, la anterior se sustituye: no se guarda un histórico porque el enunciado no lo pide. Tampoco se confunde con el supervisor ni con las funciones del personal.
+- **El responsable trabaja en la misma estación.** Decisión tuya: `asignarResponsable(...)` compara `responsable.getEstacion() == estacion`. Una FK no puede comparar dos tablas sin un trigger (nota 13 del script).
+- **Al resolver se conserva.** Decisión tuya: `resolver()` no toca el responsable, así queda constancia de quién la atendió. Solo se puede cambiar o liberar el responsable mientras la incidencia no esté resuelta; las dos operaciones lanzan «ya está resuelta» después.
+- **Sin baja de incidencias.** No hay método para eliminarlas: se cierran con `resolver()`, igual que no se borran las ventas.
+
+### Reglas que MySQL no garantiza por sí solo
+
+13. El responsable de una incidencia debe trabajar en la misma estación. SQL no puede comparar dos FK sin trigger: lo valida `Incidencia.asignarResponsable()` (documentado como nota 13 en `01_esquema.sql`).
+
+### Verificación de la demostración
+
+`DemostracionIncidencias` crea dos estaciones y tres empleados, y abre dos incidencias en la estación Centro sin responsable. Comprueba que se rechazan tres operaciones: resolver «no tiene responsable», asignar a un empleado que «debe trabajar en la estación» y volver a asignar o liberar una incidencia «ya está resuelta». Asigna a Ana, cambia a Marta, resuelve y comprueba que el responsable final sigue siendo Marta. Después libera la otra incidencia y la deja abierta. Compila con Java 21 y termina sin errores.
+
 ## Comprobación de que CSV y JSON siguen funcionando
 
 Se ha ejecutado un programa temporal **fuera del proyecto** que trabaja sobre copias de los ficheros en una carpeta temporal:
@@ -238,7 +343,7 @@ Se ha ejecutado un programa temporal **fuera del proyecto** que trabaja sobre co
 - JSON: los ficheros del proyecto están vacíos. Sobre copias vacías se da de alta 1 cliente y 1 pago con importe 12.34, y se vuelven a leer correctamente.
 - Los hashes SHA256 de `clientes.csv`, `pagos.csv`, `clientes.json` y `pagos.json` del proyecto son idénticos antes y después de la comprobación.
 
-También se ha compilado todo el proyecto con Java 21 y se han ejecutado `DemostracionEstaciones`, `DemostracionPersonal`, `DemostracionClientes`, `DemostracionProductos`, `DemostracionProveedores` y `DemostracionCampanias` sin errores.
+También se ha compilado todo el proyecto con Java 21 (59 ficheros `.java`) y se han ejecutado las nueve demostraciones (`DemostracionEstaciones`, `DemostracionPersonal`, `DemostracionClientes`, `DemostracionProductos`, `DemostracionProveedores`, `DemostracionCampanias`, `DemostracionVentas`, `DemostracionDevoluciones` y `DemostracionIncidencias`) sin errores.
 
 ## Pendiente
 

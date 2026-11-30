@@ -302,6 +302,115 @@ CREATE TABLE inscripcion_campania (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
   COMMENT = 'Inscripción de clientes registrados en campañas promocionales.';
 
+-- Ventas de tienda. Una venta pertenece a una estación y la registra un empleado.
+-- cliente_id es NULL en las compras anónimas: no se inventa un cliente genérico.
+-- El importe total se copia al registrar para compararlo con los cobros.
+CREATE TABLE venta (
+    id INT NOT NULL AUTO_INCREMENT,
+    referencia_ticket VARCHAR(50) NOT NULL COMMENT 'Referencia única de ticket en la empresa.',
+    estacion_id INT NOT NULL,
+    empleado_id INT NOT NULL,
+    cliente_id INT NULL COMMENT 'NULL = venta anónima.',
+    fecha_hora DATETIME NOT NULL,
+    estado VARCHAR(20) NOT NULL DEFAULT 'BORRADOR',
+    importe_total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    CONSTRAINT pk_venta PRIMARY KEY (id),
+    CONSTRAINT uq_venta_referencia UNIQUE (referencia_ticket),
+    CONSTRAINT ck_venta_estado CHECK (estado IN ('BORRADOR', 'PENDIENTE_PAGO', 'PAGADA')),
+    CONSTRAINT ck_venta_importe CHECK (importe_total >= 0),
+    CONSTRAINT fk_venta_estacion FOREIGN KEY (estacion_id)
+        REFERENCES estacion (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_venta_empleado FOREIGN KEY (empleado_id)
+        REFERENCES empleado (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_venta_cliente FOREIGN KEY (cliente_id)
+        REFERENCES cliente (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Ventas de tienda, con estado de cobro y cliente opcional.';
+
+-- Líneas de venta. Cada línea guarda el precio realmente cobrado, no el vigente
+-- del catálogo, para que los cambios de precio no reescriban tickets antiguos.
+CREATE TABLE linea_venta (
+    id INT NOT NULL AUTO_INCREMENT,
+    venta_id INT NOT NULL,
+    producto_id INT NOT NULL,
+    numero_orden INT NOT NULL,
+    cantidad DECIMAL(12,3) NOT NULL,
+    precio_unitario DECIMAL(12,2) NOT NULL,
+    importe DECIMAL(12,2) NOT NULL,
+    CONSTRAINT pk_linea_venta PRIMARY KEY (id),
+    CONSTRAINT uq_linea_venta_orden UNIQUE (venta_id, numero_orden),
+    CONSTRAINT ck_linea_venta_cantidad CHECK (cantidad > 0),
+    CONSTRAINT ck_linea_venta_precio CHECK (precio_unitario > 0),
+    CONSTRAINT ck_linea_venta_importe CHECK (importe > 0),
+    CONSTRAINT fk_linea_venta_venta FOREIGN KEY (venta_id)
+        REFERENCES venta (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_linea_venta_producto FOREIGN KEY (producto_id)
+        REFERENCES producto (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Líneas de una venta, con precio e importe cobrados.';
+
+-- Cobros de tienda. NO sustituye a los pagos antiguos de combustible de Pago/CSV/JSON:
+-- es información nueva, separada, con medio de pago y fecha y hora completas.
+CREATE TABLE cobro (
+    id INT NOT NULL AUTO_INCREMENT,
+    venta_id INT NOT NULL,
+    importe DECIMAL(12,2) NOT NULL,
+    fecha_hora DATETIME NOT NULL,
+    medio_pago VARCHAR(20) NOT NULL,
+    CONSTRAINT pk_cobro PRIMARY KEY (id),
+    CONSTRAINT ck_cobro_importe CHECK (importe > 0),
+    CONSTRAINT ck_cobro_medio CHECK (medio_pago IN ('EFECTIVO', 'TARJETA', 'TRANSFERENCIA')),
+    CONSTRAINT fk_cobro_venta FOREIGN KEY (venta_id)
+        REFERENCES venta (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Cobros parciales o totales de una venta de tienda.';
+
+-- Devoluciones sobre una línea concreta de una venta ya pagada. No hay documento
+-- agrupador: cada línea devuelta genera su propia fila. El reintegro es independiente
+-- de los cobros recibidos y no modifica la línea original.
+CREATE TABLE devolucion (
+    id INT NOT NULL AUTO_INCREMENT,
+    linea_venta_id INT NOT NULL,
+    empleado_id INT NOT NULL,
+    cantidad DECIMAL(12,3) NOT NULL,
+    motivo VARCHAR(200) NOT NULL,
+    fecha_hora DATETIME NOT NULL,
+    importe_reintegrado DECIMAL(12,2) NOT NULL,
+    apta_venta TINYINT(1) NOT NULL DEFAULT 0 COMMENT '¿Se puede volver a vender?',
+    CONSTRAINT pk_devolucion PRIMARY KEY (id),
+    CONSTRAINT ck_devolucion_cantidad CHECK (cantidad > 0),
+    CONSTRAINT ck_devolucion_importe CHECK (importe_reintegrado >= 0),
+    CONSTRAINT fk_devolucion_linea FOREIGN KEY (linea_venta_id)
+        REFERENCES linea_venta (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_devolucion_empleado FOREIGN KEY (empleado_id)
+        REFERENCES empleado (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Devoluciones parciales o totales de líneas de venta.';
+
+-- Incidencias de una estación. Solo se guarda el responsable actual, que puede
+-- faltar al abrir. No se confunde con el supervisor ni con las funciones del empleado.
+CREATE TABLE incidencia (
+    id INT NOT NULL AUTO_INCREMENT,
+    referencia VARCHAR(50) NOT NULL,
+    estacion_id INT NOT NULL,
+    empleado_responsable_id INT NULL,
+    descripcion VARCHAR(300) NOT NULL,
+    fecha_hora_apertura DATETIME NOT NULL,
+    estado VARCHAR(20) NOT NULL DEFAULT 'ABIERTA',
+    CONSTRAINT pk_incidencia PRIMARY KEY (id),
+    CONSTRAINT uq_incidencia_referencia UNIQUE (referencia),
+    CONSTRAINT ck_incidencia_estado CHECK (estado IN ('ABIERTA', 'EN_CURSO', 'RESUELTA')),
+    CONSTRAINT ck_incidencia_responsable CHECK (
+        (estado = 'ABIERTA' AND empleado_responsable_id IS NULL)
+        OR (estado IN ('EN_CURSO', 'RESUELTA') AND empleado_responsable_id IS NOT NULL)
+    ),
+    CONSTRAINT fk_incidencia_estacion FOREIGN KEY (estacion_id)
+        REFERENCES estacion (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_incidencia_responsable FOREIGN KEY (empleado_responsable_id)
+        REFERENCES empleado (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Incidencias de trabajo con responsable actual opcional.';
+
 -- Reglas que NO quedan garantizadas únicamente por restricciones SQL:
 -- 1. Alta conjunta estación + ficha. MySQL no permite que ambas tablas tengan entre sí
 --    una FK obligatoria sin caer en referencias circulares imposibles de cargar.
@@ -328,3 +437,13 @@ CREATE TABLE inscripcion_campania (
 -- 9. La fecha de inscripción debe estar entre fecha_inicio y fecha_fin de la campaña.
 --    Un CHECK de inscripcion_campania no puede leer las fechas de otra tabla, así que
 --    lo valida Java en InscripcionCampania y se repetirá en la fase JDBC.
+-- 10. Una venta registrada debe tener al menos una línea y los números de orden no se
+--     repiten. La UNIQUE cubre lo segundo; Venta.registrar() comprueba lo primero y
+--     la fase JDBC insertará venta y líneas en una sola transacción.
+-- 11. Al confirmar el pago, la suma de cobros debe coincidir con el importe total.
+--     Lo valida Venta.confirmarPago() y se repetirá dentro de la transacción JDBC.
+-- 12. La cantidad total devuelta no puede superar la comprada y el reintegro nunca
+--     supera el importe pendiente de la línea. Lo comprueban LineaVenta y Devolucion
+--     en Java; las operaciones simultáneas se abordarán en una fase posterior.
+-- 13. El responsable de una incidencia debe trabajar en la misma estación. SQL no
+--     puede comparar dos FK sin trigger: lo valida Incidencia.asignarResponsable().

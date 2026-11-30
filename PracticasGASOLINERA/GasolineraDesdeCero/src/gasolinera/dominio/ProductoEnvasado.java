@@ -20,7 +20,7 @@ public final class ProductoEnvasado extends Producto {
 
     /** Se aceptan valores enteros aunque tengan ceros decimales, como 2.0. */
     @Override
-    protected void validarCantidad(BigDecimal cantidad) {
+    public void validarCantidad(BigDecimal cantidad) {
         Validaciones.cantidadPositiva(cantidad, "La cantidad");
         if (cantidad.stripTrailingZeros().scale() > 0) {
             throw new IllegalArgumentException("La cantidad debe ser un número entero de unidades.");

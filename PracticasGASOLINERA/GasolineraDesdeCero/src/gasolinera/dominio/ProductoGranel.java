@@ -21,7 +21,7 @@ public final class ProductoGranel extends Producto {
 
     /** UNNECESSARY falla si la cantidad tiene más decimales de los admitidos. */
     @Override
-    protected void validarCantidad(BigDecimal cantidad) {
+    public void validarCantidad(BigDecimal cantidad) {
         Validaciones.cantidadPositiva(cantidad, "La cantidad");
         try {
             cantidad.setScale(precisionPesada, RoundingMode.UNNECESSARY);

@@ -28,8 +28,11 @@ public abstract class Producto {
 
     public abstract ModalidadProducto getModalidad();
 
-    /** Cada modalidad tiene su propia regla de cantidad. */
-    protected abstract void validarCantidad(BigDecimal cantidad);
+    /**
+     * Cada modalidad tiene su propia regla de cantidad. Es pública para que ventas,
+     * devoluciones y líneas de ticket validen siempre con la misma regla.
+     */
+    public abstract void validarCantidad(BigDecimal cantidad);
 
     /**
      * La línea de ticket usa siempre este método: no necesita condicionales por
