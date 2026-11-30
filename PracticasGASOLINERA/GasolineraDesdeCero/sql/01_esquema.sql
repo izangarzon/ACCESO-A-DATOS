@@ -206,6 +206,102 @@ CREATE TABLE tarjeta_fidelizacion (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
   COMMENT = 'Tarjetas de fidelización, con titular opcional.';
 
+-- Catálogo de productos de la tienda. La modalidad no cambia nunca: una bolsa
+-- preparada y una venta a granel del mismo alimento son dos referencias distintas.
+-- Los productos retirados no se borran: cambia solo su estado.
+-- Referencia comercial = negocio; id = clave técnica.
+CREATE TABLE producto (
+    id INT NOT NULL AUTO_INCREMENT,
+    referencia VARCHAR(50) NOT NULL COMMENT 'Referencia comercial única.',
+    descripcion VARCHAR(200) NOT NULL,
+    precio_venta DECIMAL(12,2) NOT NULL COMMENT 'Precio vigente por unidad o por kilogramo.',
+    estado VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
+    modalidad VARCHAR(20) NOT NULL,
+    formato_envase VARCHAR(100) NULL COMMENT 'Solo se informa en productos envasados.',
+    precision_pesada INT NULL COMMENT 'Decimales admitidos al pesar; solo en granel.',
+    CONSTRAINT pk_producto PRIMARY KEY (id),
+    CONSTRAINT uq_producto_referencia UNIQUE (referencia),
+    CONSTRAINT ck_producto_precio CHECK (precio_venta > 0),
+    CONSTRAINT ck_producto_estado CHECK (estado IN ('ACTIVO', 'RETIRADO')),
+    CONSTRAINT ck_producto_modalidad CHECK (modalidad IN ('ENVASADO', 'GRANEL')),
+    CONSTRAINT ck_producto_detalle CHECK (
+        (modalidad = 'ENVASADO' AND formato_envase IS NOT NULL AND precision_pesada IS NULL)
+        OR (modalidad = 'GRANEL' AND precision_pesada IS NOT NULL AND formato_envase IS NULL)
+    ),
+    CONSTRAINT ck_producto_precision CHECK (precision_pesada IS NULL OR precision_pesada BETWEEN 1 AND 3)
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Productos del catálogo, con modalidad fija y estado de comercialización.';
+
+-- Proveedores. Solo se registran los que ya tienen algún acuerdo de suministro;
+-- los contactos todavía en negociación quedan fuera del catálogo.
+-- Criterio de contacto: al menos teléfono o email, igual que en clientes y empleados.
+CREATE TABLE proveedor (
+    id INT NOT NULL AUTO_INCREMENT,
+    codigo VARCHAR(20) NOT NULL COMMENT 'Código interno único.',
+    identificacion_fiscal VARCHAR(30) NOT NULL,
+    razon_social VARCHAR(150) NOT NULL,
+    telefono VARCHAR(20) NULL,
+    email VARCHAR(150) NULL,
+    CONSTRAINT pk_proveedor PRIMARY KEY (id),
+    CONSTRAINT uq_proveedor_codigo UNIQUE (codigo),
+    CONSTRAINT uq_proveedor_identificacion UNIQUE (identificacion_fiscal),
+    CONSTRAINT ck_proveedor_contacto CHECK (telefono IS NOT NULL OR email IS NOT NULL)
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Proveedores del catálogo, siempre con al menos un acuerdo.';
+
+-- Acuerdos de suministro. No se guarda historial de condiciones: basta el acuerdo
+-- vigente por pareja proveedor-producto. Si el producto se retira, se conserva
+-- este acuerdo como última referencia.
+CREATE TABLE acuerdo_suministro (
+    id INT NOT NULL AUTO_INCREMENT,
+    proveedor_id INT NOT NULL,
+    producto_id INT NOT NULL,
+    referencia_proveedor VARCHAR(50) NOT NULL COMMENT 'Referencia que usa el proveedor.',
+    precio_compra DECIMAL(12,2) NOT NULL,
+    plazo_entrega_dias INT NOT NULL,
+    CONSTRAINT pk_acuerdo_suministro PRIMARY KEY (id),
+    CONSTRAINT uq_acuerdo_proveedor_producto UNIQUE (proveedor_id, producto_id),
+    CONSTRAINT ck_acuerdo_precio CHECK (precio_compra > 0),
+    CONSTRAINT ck_acuerdo_plazo CHECK (plazo_entrega_dias > 0),
+    CONSTRAINT fk_acuerdo_proveedor FOREIGN KEY (proveedor_id)
+        REFERENCES proveedor (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_acuerdo_producto FOREIGN KEY (producto_id)
+        REFERENCES producto (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Acuerdo vigente entre un proveedor y un producto.';
+
+-- Campañas promocionales. Pueden registrarse antes de que se apunte ningún cliente,
+-- así que NO se exige al menos un inscrito (a diferencia de los proveedores).
+-- Se usa "campania" sin ñ en los identificadores para evitar problemas de codificación.
+CREATE TABLE campania (
+    id INT NOT NULL AUTO_INCREMENT,
+    codigo VARCHAR(30) NOT NULL COMMENT 'Código único de campaña.',
+    nombre VARCHAR(100) NOT NULL,
+    descripcion VARCHAR(300) NOT NULL,
+    fecha_inicio DATE NOT NULL,
+    fecha_fin DATE NOT NULL,
+    CONSTRAINT pk_campania PRIMARY KEY (id),
+    CONSTRAINT uq_campania_codigo UNIQUE (codigo),
+    CONSTRAINT ck_campania_fechas CHECK (fecha_fin >= fecha_inicio)
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Campañas promocionales, con periodo de validez.';
+
+-- Inscripciones: relación N-M entre clientes registrados y campañas. Se guarda la
+-- fecha de cada inscripción y no se repite la misma pareja. No se exige tarjeta.
+CREATE TABLE inscripcion_campania (
+    id INT NOT NULL AUTO_INCREMENT,
+    campania_id INT NOT NULL,
+    cliente_id INT NOT NULL,
+    fecha_inscripcion DATE NOT NULL,
+    CONSTRAINT pk_inscripcion_campania PRIMARY KEY (id),
+    CONSTRAINT uq_inscripcion_cliente_campania UNIQUE (campania_id, cliente_id),
+    CONSTRAINT fk_inscripcion_campania FOREIGN KEY (campania_id)
+        REFERENCES campania (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_inscripcion_cliente FOREIGN KEY (cliente_id)
+        REFERENCES cliente (id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4
+  COMMENT = 'Inscripción de clientes registrados en campañas promocionales.';
+
 -- Reglas que NO quedan garantizadas únicamente por restricciones SQL:
 -- 1. Alta conjunta estación + ficha. MySQL no permite que ambas tablas tengan entre sí
 --    una FK obligatoria sin caer en referencias circulares imposibles de cargar.
@@ -222,3 +318,13 @@ CREATE TABLE tarjeta_fidelizacion (
 --    con FK entre varias tablas; la aplicación lo garantizará al dar de alta.
 -- 6. Las ventas sin cliente registrado no tendrán fila en cliente. El futuro ticket
 --    deberá permitir cliente_id NULL y no inventar un cliente anónimo.
+-- 7. La cantidad de cada línea de ticket se valida en Java según la modalidad del
+--    producto (enteros para envasados, decimales con la precisión del granel).
+--    MySQL no puede comprobar esa regla sin conocer la modalidad de cada fila.
+-- 8. Todo proveedor y todo producto debe tener al menos un acuerdo. Una FK no puede
+--    exigirlo porque el acuerdo se crea después. En Java, estaCompleto() lo comprueba
+--    y eliminar() impide borrar el último acuerdo. La fase JDBC insertará las filas
+--    en una sola transacción y confirmará solo cuando ambos estén completos.
+-- 9. La fecha de inscripción debe estar entre fecha_inicio y fecha_fin de la campaña.
+--    Un CHECK de inscripcion_campania no puede leer las fechas de otra tabla, así que
+--    lo valida Java en InscripcionCampania y se repetirá en la fase JDBC.

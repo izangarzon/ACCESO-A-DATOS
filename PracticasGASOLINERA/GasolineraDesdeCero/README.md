@@ -14,7 +14,7 @@ Esta es la **fase 1**: diseño relacional, clases del dominio y registro automá
 ## Organización del proyecto
 
 - `src/`: aplicación original en el paquete por defecto (`Main`, `Gasolinera`, `Cliente`, `Pago`, interfaces y almacenamientos CSV/JSON).
-- `src/gasolinera/dominio/`: modelo nuevo de la ampliación. Estaciones (`Estacion`, `ConfiguracionFacturacion`, `Surtidor`, `TipoCombustible`, `EstadoServicio`, `DemostracionEstaciones`); personal (`Empleado`, `Funcion`, `Cajero`, `Expendedor`, `ResponsableTienda`, `JefeEstacion`, `TipoFuncion`, `AsignacionFuncion`, `CondicionFuncion`, `CondicionCajero`, `CondicionExpendedor`, `CondicionResponsableTienda`, `CondicionJefeEstacion`, `DemostracionPersonal`); clientes y tarjetas (`Cliente`, `TarjetaFidelizacion`, `DemostracionClientes`); además de `Validaciones`.
+- `src/gasolinera/dominio/`: modelo nuevo de la ampliación. Estaciones (`Estacion`, `ConfiguracionFacturacion`, `Surtidor`, `TipoCombustible`, `EstadoServicio`, `DemostracionEstaciones`); personal (`Empleado`, `Funcion`, `Cajero`, `Expendedor`, `ResponsableTienda`, `JefeEstacion`, `TipoFuncion`, `AsignacionFuncion`, `CondicionFuncion`, `CondicionCajero`, `CondicionExpendedor`, `CondicionResponsableTienda`, `CondicionJefeEstacion`, `DemostracionPersonal`); clientes y tarjetas (`Cliente`, `TarjetaFidelizacion`, `DemostracionClientes`); tienda (`Producto`, `ProductoEnvasado`, `ProductoGranel`, `ModalidadProducto`, `EstadoProducto`, `LineaTicket`, `DemostracionProductos`); proveedores (`Proveedor`, `AcuerdoSuministro`, `DemostracionProveedores`); campañas (`Campania`, `InscripcionCampania`, `DemostracionCampanias`); además de `Validaciones`.
   El `Cliente` de este paquete es una clase nueva: no sustituye al `Cliente` del paquete por defecto que usan los almacenamientos CSV/JSON.
 - `src/gasolinera/persistencia/`: espacio reservado para la fase JDBC. Todavía no existe.
 - `sql/`: scripts MySQL.
@@ -41,7 +41,7 @@ Esta es la **fase 1**: diseño relacional, clases del dominio y registro automá
 
 Se ejecutan en este orden sobre un entorno vacío:
 
-1. `sql/01_esquema.sql`: crea `gasolinera_mysql`, las tablas de estaciones (`estacion`, `configuracion_facturacion`, `surtidor`), de personal (`empleado`, `funcion`, `asignacion_funcion`, `condicion_cajero`, `condicion_expendedor`, `condicion_responsable_tienda`, `condicion_jefe_estacion`) y de clientes (`cliente`, `tarjeta_fidelizacion`). **Ya creado; todavía no ejecutado contra MySQL.**
+1. `sql/01_esquema.sql`: crea `gasolinera_mysql`, las tablas de estaciones (`estacion`, `configuracion_facturacion`, `surtidor`), de personal (`empleado`, `funcion`, `asignacion_funcion`, `condicion_cajero`, `condicion_expendedor`, `condicion_responsable_tienda`, `condicion_jefe_estacion`) , de clientes (`cliente`, `tarjeta_fidelizacion`), de tienda (`producto`), de proveedores (`proveedor`, `acuerdo_suministro`) y de campañas (`campania`, `inscripcion_campania`). **Ya creado; todavía no ejecutado contra MySQL.**
 2. `sql/02_triggers.sql`: trigger del historial de precios. Pendiente.
 3. `sql/03_datos.sql`: datos de ejemplo. Pendiente.
 4. `sql/04_comprobaciones.sql`: consultas y pruebas de restricciones. Pendiente.
@@ -50,13 +50,16 @@ Los scripts no desactivan claves foráneas.
 
 ## Compilación y demostración
 
-En IntelliJ se puede ejecutar `Main`, `gasolinera.dominio.DemostracionEstaciones`, `gasolinera.dominio.DemostracionPersonal` o `gasolinera.dominio.DemostracionClientes`. Desde una terminal, situados en esta carpeta:
+En IntelliJ se puede ejecutar `Main`, `gasolinera.dominio.DemostracionEstaciones`, `gasolinera.dominio.DemostracionPersonal`, `gasolinera.dominio.DemostracionClientes`, `gasolinera.dominio.DemostracionProductos`, `gasolinera.dominio.DemostracionProveedores` o `gasolinera.dominio.DemostracionCampanias`. Desde una terminal, situados en esta carpeta:
 
 ```text
 javac -encoding UTF-8 -d out src/*.java src/gasolinera/dominio/*.java
 java -cp out gasolinera.dominio.DemostracionEstaciones
 java -cp out gasolinera.dominio.DemostracionPersonal
 java -cp out gasolinera.dominio.DemostracionClientes
+java -cp out gasolinera.dominio.DemostracionProductos
+java -cp out gasolinera.dominio.DemostracionProveedores
+java -cp out gasolinera.dominio.DemostracionCampanias
 ```
 
 La demostración de estaciones crea dos estaciones con su ficha de facturación y sus surtidores, reserva números de ticket y comprueba que se rechazan un número visible repetido, la retirada del último surtidor y una segunda ficha de facturación. La de personal se describe más abajo.
@@ -129,6 +132,104 @@ Restricciones destacadas:
 
 `DemostracionClientes` crea tres clientes (uno con solo teléfono, otro con solo email y otro con ambos), registra un lote de tres tarjetas sin titular, entrega dos y comprueba que se rechazan cuatro operaciones: dar una segunda tarjeta a un cliente, asignar una tarjeta que ya tiene titular, asignar con fecha anterior a la emisión y crear un cliente sin ningún medio de contacto. Después libera una tarjeta y la reasigna a otro cliente. Compila con Java 21 y termina sin errores.
 
+## La tienda y sus productos
+
+### Tabla SQL añadida
+
+| Tabla | Columnas | Para qué sirve |
+| --- | --- | --- |
+| `producto` | `id` (PK), `referencia` (única), `descripcion`, `precio_venta`, `estado`, `modalidad`, `formato_envase`, `precision_pesada` | Catálogo de productos. `referencia` es la referencia comercial; `id` es la clave técnica. |
+
+Restricciones destacadas:
+
+- `ck_producto_precio CHECK (precio_venta > 0)`: el precio siempre está informado y es positivo.
+- `ck_producto_estado CHECK (estado IN ('ACTIVO', 'RETIRADO'))`: un producto retirado se mantiene en el catálogo, no se borra.
+- `ck_producto_modalidad CHECK (modalidad IN ('ENVASADO', 'GRANEL'))`: la modalidad es fija.
+- `ck_producto_detalle`: si es envasado debe tener `formato_envase` y no `precision_pesada`; si es granel al revés.
+- `ck_producto_precision`: la precisión de pesada, cuando existe, está entre 1 y 3 decimales.
+
+### Decisiones de diseño y justificación
+
+- **Jerarquía Java.** `Producto` es abstracto y guarda referencia, descripción, precio y estado. `ProductoEnvasado` añade el formato del envase; `ProductoGranel` añade los decimales de pesada. Así cada modalidad valida su cantidad a su manera sin llenar el proceso del ticket de condicionales.
+- **Enums.** `ModalidadProducto` (`ENVASADO`, `GRANEL`) y `EstadoProducto` (`ACTIVO`, `RETIRADO`) se usan tanto en Java como, con los mismos nombres, en las columnas `VARCHAR` con `CHECK` del SQL.
+- **Una sola tabla en MySQL.** Solo hay dos campos específicos y se controlan con un `CHECK`. Evita dos tablas 1:1 y un `JOIN` para algo tan pequeño; mantiene una única clave primaria autoincremental.
+- **Precisión de pesada como número de decimales.** Por ejemplo, `2` admite kilogramos con centésimas. `ProductoGranel.validarCantidad(...)` usa `setScale(precision, RoundingMode.UNNECESSARY)`: si la cantidad tiene más decimales, falla. Es más sencillo que guardar un paso como `0.05 kg`.
+- **Envasados:** se aceptan cantidades enteras, incluso escritas como `2.0`, pero se rechaza `1.5` con `stripTrailingZeros().scale() > 0`.
+- **Redondeo común.** `Validaciones.redondearImporte(...)` aplica siempre `setScale(2, RoundingMode.HALF_UP)`, la convención que ya aparece en `CONTEXT.md`. Todos los importes del dominio pasarán por ahí.
+- **Importe calculado una sola vez.** `Producto.calcularImporte(...)` es `final`: valida con el método abstracto de cada subclase, multiplica cantidad por precio y redondea. El mismo código sirve para unidades y para kilogramos.
+- **`LineaTicket`.** Guarda producto, cantidad e importe. Su constructor llama a `producto.calcularImporte(cantidad)`; no pregunta por la modalidad. Si más adelante aparece otra modalidad, se añade una subclase de `Producto` sin tocar esta clase.
+- **Referencias distintas:** dos productos del mismo alimento pueden tener referencias distintas (`FR-500` y `FR-1000`), porque la modalidad y el envase forman parte del producto.
+
+### Verificación de la demostración
+
+`DemostracionProductos` crea dos bolsas, un producto a granel y un producto retirado. Prepara tres líneas de ticket con el mismo proceso: `3 x 3.50 = 10.50`, `1.25 x 7.19 = 8.9875 → 8.99` y `2 x 2.00 = 4.00` (el producto retirado sigue siendo identificable). Comprueba que se rechazan cuatro operaciones: cantidad `1.5` en un envasado, cantidad `1.234` con precisión 2, precio cero y precisión de pesada cero. Compila con Java 21 y termina sin errores.
+
+## Los proveedores del catálogo
+
+### Tablas SQL añadidas
+
+| Tabla | Columnas | Para qué sirve |
+| --- | --- | --- |
+| `proveedor` | `id` (PK), `codigo` (único), `identificacion_fiscal` (única), `razon_social`, `telefono`, `email` | Proveedores que ya tienen algún acuerdo. |
+| `acuerdo_suministro` | `id` (PK), `proveedor_id` (FK), `producto_id` (FK), `referencia_proveedor`, `precio_compra`, `plazo_entrega_dias` | Acuerdo vigente entre un proveedor y un producto. |
+
+Restricciones destacadas:
+
+- `ck_proveedor_contacto CHECK (telefono IS NOT NULL OR email IS NOT NULL)`: al menos un medio de contacto, igual que en clientes y empleados.
+- `uq_acuerdo_proveedor_producto UNIQUE (proveedor_id, producto_id)`: no se duplica el acuerdo vigente de una pareja.
+- `ck_acuerdo_precio CHECK (precio_compra > 0)` y `ck_acuerdo_plazo CHECK (plazo_entrega_dias > 0)`.
+- Las claves foráneas usan `ON UPDATE RESTRICT ON DELETE RESTRICT`: no se borra un proveedor ni un producto que tenga acuerdos.
+
+### Decisiones de diseño y justificación
+
+- **Solo proveedores con acuerdo.** El catálogo no incluye contactos en negociación: en Java `estaCompleto()` devuelve `false` mientras la lista de acuerdos esté vacía. El alta se hace en varios pasos y solo se considera terminada cuando aparece el primer acuerdo.
+- **Un acuerdo vigente por pareja.** No guardamos fechas ni indicador de vigencia porque el enunciado no exige historial: `uq_acuerdo_proveedor_producto` en SQL y `Proveedor.tieneAcuerdoCon(...)` en Java impiden duplicados. Si un producto se retira, se conserva su acuerdo como última referencia.
+- **Relación en ambos lados.** `AcuerdoSuministro` guarda el proveedor y el producto y se registra en las listas de los dos. El constructor valida primero (duplicado, referencia, precio y plazo) y solo al final añade las referencias, para no dejar un estado a medias si falla algo. Las listas se devuelven con `Collections.unmodifiableList(...)`.
+- **Protección del último acuerdo.** `AcuerdoSuministro.eliminar()` pregunta a los dos lados (`puedeEliminarAcuerdo(...)`) antes de borrar. Si el proveedor o el producto se quedaría sin acuerdos, lanza `IllegalStateException` con el mensaje «último acuerdo». Así se cumple lo mismo para proveedores que para productos retirados.
+- **Contacto con el mismo criterio.** `Proveedor.setContacto(telefono, email)` es `final` y valida las dos variables a la vez: uno de los dos puede faltar, pero no los dos. Coincide con `ck_proveedor_contacto` y con la regla ya usada en `Cliente` y `Empleado`.
+- **`BigDecimal` para el precio de compra.** Se reutiliza `Validaciones.cantidadPositiva(...)`; el plazo se valida con `Validaciones.enteroPositivo(...)`. Las mismas reglas están en los `CHECK` del SQL.
+
+### Reglas que MySQL no garantiza por sí solo
+
+Todo proveedor y todo producto deben tener al menos un acuerdo. Una FK no puede exigirlo porque el acuerdo se crea después de las dos filas. En Java lo comprueba `estaCompleto()` y `eliminar()`. En la fase JDBC se insertarán proveedor, producto y acuerdo en una sola transacción y solo se confirmará si ambos quedan completos. Está documentado como nota 8 en `01_esquema.sql`.
+
+### Verificación de la demostración
+
+`DemostracionProveedores` crea tres productos y tres proveedores, muestra que ninguno está completo antes de los acuerdos y que todos lo están después. Comprueba que se rechazan seis operaciones: un proveedor sin teléfono ni email, un acuerdo duplicado para la misma pareja, un precio de compra cero, la baja del único acuerdo de un producto, la baja del único acuerdo de otro producto y la baja del único acuerdo de un proveedor. Después da de baja un acuerdo que sí se puede eliminar y comprueba que el proveedor y el producto siguen completos. Compila con Java 21 y termina sin errores.
+
+## Las campañas promocionales
+
+### Tablas SQL añadidas
+
+| Tabla | Columnas | Para qué sirve |
+| --- | --- | --- |
+| `campania` | `id` (PK), `codigo` (único), `nombre`, `descripcion`, `fecha_inicio`, `fecha_fin` | Campañas con su periodo de validez. |
+| `inscripcion_campania` | `id` (PK), `campania_id` (FK), `cliente_id` (FK), `fecha_inscripcion` | Inscripción de un cliente en una campaña, con la fecha en que se apuntó. |
+
+Restricciones destacadas:
+
+- `ck_campania_fechas CHECK (fecha_fin >= fecha_inicio)`: la fecha de fin puede igualar a la de inicio, pero no ser anterior.
+- `uq_inscripcion_cliente_campania UNIQUE (campania_id, cliente_id)`: un cliente no se inscribe dos veces en la misma campaña.
+- Las claves foráneas usan `ON UPDATE RESTRICT ON DELETE RESTRICT`. La de `cliente` exige que el cliente esté registrado; **no hay ninguna FK a tarjeta**, porque la tarjeta no es necesaria.
+
+### Decisiones de diseño y justificación
+
+- **Nombres sin ñ.** Las tablas se llaman `campania` e `inscripcion_campania` y la clase Java `Campania`. Así se evitan problemas de codificación en identificadores SQL; el significado es el mismo que en el enunciado.
+- **No se exige contenido mínimo.** A diferencia de los proveedores, una campaña puede crearse sin inscritos y un cliente puede no inscribirse en ninguna. Por eso no hay ningún método `estaCompleto()` en este apartado.
+- **Fechas juntas.** `Campania.setFechas(inicio, fin)` es `final` y valida las dos a la vez con el mismo criterio que `ck_campania_fechas`. Si se quiere ampliar una campaña, se cambian las dos fechas en una sola operación y no se puede dejar un estado inválido.
+- **Una única comprobación de duplicados.** `Campania.inscribir(id, cliente, fecha)` delega en el constructor de `InscripcionCampania`. Ahí se comprueba `campania.tieneInscrito(cliente)` y, solo si pasa, la inscripción se apunta en la lista de la campaña y en la del cliente. Las dos listas se devuelven con `Collections.unmodifiableList(...)`.
+- **Fecha de inscripción dentro del periodo.** Por decisión tuya se rechaza inscribirse antes del inicio o después del fin. Es una regla añadida que el enunciado no pedía; se guarda la fecha real de inscripción y no se inventa otra.
+- **Sin baja ni descuentos.** Solo se gestiona el alta, que es lo que pide el enunciado. No hay `eliminar()` en `InscripcionCampania`, ni cálculo de descuentos ni motor de promociones.
+- **Cliente registrado, tarjeta opcional.** La inscripción recibe un `Cliente` del dominio, así que no puede inscribirse alguien que no esté dado de alta. No se consulta `Cliente.getTarjeta()`: la demostración inscribe a Marta sin tarjeta para comprobarlo.
+
+### Reglas que MySQL no garantiza por sí solo
+
+La fecha de inscripción debe estar entre `fecha_inicio` y `fecha_fin` de la campaña. Un `CHECK` de `inscripcion_campania` no puede leer las fechas de otra tabla, así que lo valida `InscripcionCampania` y se repetirá en la fase JDBC. Está documentado como nota 9 en `01_esquema.sql`.
+
+### Verificación de la demostración
+
+`DemostracionCampanias` crea tres campañas (una sin inscritos) y tres clientes. Inscribe a Ana en dos campañas, a Luis en una y a Marta en otra, y muestra que Marta está inscrita sin tener tarjeta. Comprueba que se rechazan cinco operaciones: inscribir dos veces al mismo cliente, inscribir antes del inicio, inscribir después del fin, crear una campaña con la fecha de fin anterior a la de inicio y cambiar las fechas de una campaña dejándolas mal. Las inscripciones conservan su fecha (`2026-06-15`, `2026-07-02`, `2026-12-05` y `2026-12-20`). Compila con Java 21 y termina sin errores.
+
 ## Comprobación de que CSV y JSON siguen funcionando
 
 Se ha ejecutado un programa temporal **fuera del proyecto** que trabaja sobre copias de los ficheros en una carpeta temporal:
@@ -137,7 +238,7 @@ Se ha ejecutado un programa temporal **fuera del proyecto** que trabaja sobre co
 - JSON: los ficheros del proyecto están vacíos. Sobre copias vacías se da de alta 1 cliente y 1 pago con importe 12.34, y se vuelven a leer correctamente.
 - Los hashes SHA256 de `clientes.csv`, `pagos.csv`, `clientes.json` y `pagos.json` del proyecto son idénticos antes y después de la comprobación.
 
-También se ha compilado todo el proyecto con Java 21 y se han ejecutado `DemostracionEstaciones`, `DemostracionPersonal` y `DemostracionClientes` sin errores.
+También se ha compilado todo el proyecto con Java 21 y se han ejecutado `DemostracionEstaciones`, `DemostracionPersonal`, `DemostracionClientes`, `DemostracionProductos`, `DemostracionProveedores` y `DemostracionCampanias` sin errores.
 
 ## Pendiente
 

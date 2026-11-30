@@ -1,6 +1,9 @@
 package gasolinera.dominio;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /** Cliente registrado en la tienda. No representa a quien compra sin identificarse. */
@@ -13,6 +16,7 @@ public class Cliente {
     private String email;
     private String matricula;
     private TarjetaFidelizacion tarjeta;
+    private final List<InscripcionCampania> inscripciones;
 
     public Cliente(int id, String codigo, String nombre, String telefono,
                    String email, String matricula) {
@@ -21,6 +25,7 @@ public class Cliente {
         setNombre(nombre);
         setContacto(telefono, email);
         this.matricula = Validaciones.textoOpcional(matricula, "La matrícula");
+        this.inscripciones = new ArrayList<>();
     }
 
     /*
@@ -60,6 +65,26 @@ public class Cliente {
         }
         tarjeta.liberarDe(this);
         tarjeta = null;
+    }
+
+    /** La llama InscripcionCampania al construirse. No se exige tener tarjeta. */
+    void registrarInscripcion(InscripcionCampania inscripcion) {
+        inscripciones.add(Objects.requireNonNull(inscripcion, "La inscripción no puede ser null."));
+    }
+
+    public boolean estaInscritoEn(Campania campania) {
+        Objects.requireNonNull(campania, "La campaña no puede ser null.");
+        for (InscripcionCampania inscripcion : inscripciones) {
+            if (inscripcion.getCampania().equals(campania)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Vista de solo lectura: la lista solo la cambia InscripcionCampania. */
+    public List<InscripcionCampania> getInscripciones() {
+        return Collections.unmodifiableList(inscripciones);
     }
 
     public int getId() {
