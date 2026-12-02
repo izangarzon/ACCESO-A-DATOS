@@ -11,18 +11,11 @@
       </jdbc-additional-properties>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
-    <data-source source="LOCAL" name="botanico.sqlite" uuid="2e699681-6ea4-4e90-8505-ff8a7ed68dd9">
+    <data-source source="LOCAL" name="botanico.sqlite" uuid="2f451581-46e2-41ba-aa64-866696546e9e">
       <driver-ref>sqlite.xerial</driver-ref>
       <synchronize>true</synchronize>
       <jdbc-driver>org.sqlite.JDBC</jdbc-driver>
-      <jdbc-url>jdbc:sqlite:botanico</jdbc-url>
-      <working-dir>$ProjectFileDir$</working-dir>
-    </data-source>
-    <data-source source="LOCAL" name="gasolinera.sqlite" uuid="784fe7dd-d997-4af0-a32e-db2c060a5c93">
-      <driver-ref>sqlite.xerial</driver-ref>
-      <synchronize>true</synchronize>
-      <jdbc-driver>org.sqlite.JDBC</jdbc-driver>
-      <jdbc-url>jdbc:sqlite:gasolinera</jdbc-url>
+      <jdbc-url>jdbc:sqlite:$PROJECT_DIR$/botanico.sqlite</jdbc-url>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
   </component>
