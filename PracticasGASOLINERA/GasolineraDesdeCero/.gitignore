@@ -28,3 +28,7 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Maven y SQLite (fase 2) ###
+target/
+gasolinera.sqlite

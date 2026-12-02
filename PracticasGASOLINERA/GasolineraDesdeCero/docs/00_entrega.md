@@ -12,8 +12,8 @@ de la entrega.
 | 1. Proyecto Java actualizado y compilable, con CSV y JSON | `src/`, `clientes.csv`, `pagos.csv`, `clientes.json`, `pagos.json` | Completo. Compila con Java 21. |
 | 2. Modelo relacional y diccionario de datos, sin diagrama E-R | `docs/02_modelo_relacional_y_diccionario.md` | Completo. |
 | 3. Scripts SQL en una carpeta ordenada | `sql/01_esquema.sql`, `sql/02_triggers.sql`, `sql/03_datos.sql`, `sql/04_comprobaciones.sql` | Completo. Pendiente de ejecución en el MySQL de clase. |
-| 4. `README.md` con requisitos, conexión sin credenciales, orden y demostración | `README.md` | Existente. No se ha modificado en esta fase. |
-| 5. `AGENTS.md` con información para agentes | `AGENTS.md` (raíz del repositorio) | Existente. |
+| 4. `README.md` con requisitos, conexión sin credenciales, orden y demostración | `README.md` | Existente. Actualizado después con la fase 2 (drivers y variables de entorno). |
+| 5. `AGENTS.md` con información para agentes | `AGENTS.md` (raíz del repositorio) | Existente. Actualizado con la norma de comentarios explicativos. |
 | 6. Justificación del modelo Java y su correspondencia con MySQL | `docs/06_justificacion_modelo_java_mysql.md` | Completo. |
 | 7. Reglas garantizadas y pendientes, tratamiento y evidencias | `docs/07_reglas_de_negocio.md` | Completo. |
 | 8. Tres operaciones futuras mediante JDBC | `docs/08_operaciones_jdbc_futuras.md` | Completo. |
@@ -94,7 +94,9 @@ Desde la carpeta `PracticasGASOLINERA/GasolineraDesdeCero`:
 javac -encoding UTF-8 -d out src/*.java src/gasolinera/dominio/*.java
 ```
 
-Compilan 60 clases. Las nueve demostraciones del dominio se ejecutan con:
+Compilan 60 clases de la fase 1. Con las clases de conexión de la fase 2 son 63 y
+hay que añadir los JAR de los drivers al classpath (ver `README.md`). Las nueve
+demostraciones del dominio se ejecutan con:
 
 ```text
 java -cp out gasolinera.dominio.DemostracionEstaciones
@@ -108,7 +110,18 @@ java -cp out gasolinera.dominio.DemostracionDevoluciones
 java -cp out gasolinera.dominio.DemostracionIncidencias
 ```
 
-## 5. Limitación conocida
+## 5. Fase 2 iniciada (después de esta entrega)
+
+Una vez cerrada la entrega de la fase 1 se añadió `pom.xml` con los drivers
+MySQL y SQLite, y las clases `gasolinera.persistencia.ConexionMySQL`,
+`gasolinera.persistencia.ConexionSQLite` y
+`gasolinera.dominio.DemostracionConexiones`. Solo abren y cierran conexiones:
+no hay DAO, `PreparedStatement` ni consultas de datos. La configuración de MySQL
+se lee de `GASOLINERA_MYSQL_URL`, `GASOLINERA_MYSQL_USER` y
+`GASOLINERA_MYSQL_PASSWORD`. Los detalles están en `README.md` y en el
+`CONTEXT.md` específico de la práctica.
+
+## 6. Limitación conocida
 
 En el equipo donde se preparó esta fase no había servidor ni cliente MySQL
 instalado. Por ese motivo los scripts están revisados de forma estática

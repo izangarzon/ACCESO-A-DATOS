@@ -8,6 +8,10 @@
 
 - El nivel de programación debe adaptarse a un estudiante de DAM.
 
+- No hagas ningún cambio en GIT sin mi permiso.
+
+- Las decisiones importantes de diseño y arquitectura las tomo yo, para aprender a tomar decisiones en las que me puedes guiar pero sin realizar esos cambios. Preguntame todo lo que necesites.
+
 - Se debe priorizar un código sencillo, claro y fácil de entender.
 
 
@@ -25,6 +29,8 @@
 - Utilizar nombres descriptivos para variables, métodos y clases.
 
 - Evitar repetir código innecesariamente.
+
+- No acceder a los ficheros secretos con variables de entorno.
 
 - No complicar el código con soluciones demasiado avanzadas.
 
@@ -57,6 +63,8 @@
 - Utilizar ejemplos cuando ayuden a entender el funcionamiento.
 
 - Si se crea una clase nueva, proporcionar su código completo.
+
+- Añadir comentarios claros en el código para indicar qué hay que configurar antes de ejecutar y cómo corregir errores. Explicar siempre los pasos, el motivo de cada parte y dar ejemplos, para ayudar a entender y mejorar el código.
 
 
 

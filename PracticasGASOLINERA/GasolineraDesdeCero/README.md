@@ -2,21 +2,22 @@
 
 Práctica de 2.º DAM de Acceso a Datos. Parte de la aplicación de clientes y pagos (CSV y JSON) y amplía el modelo para gestionar la tienda y la actividad diaria de las estaciones.
 
-Esta es la **fase 1**: diseño relacional, clases del dominio y registro automático de cambios de precio en MySQL. Las consultas y las operaciones de persistencia desde Java se dejan para la fase siguiente.
+La **fase 1** (diseño relacional, clases del dominio y trigger de cambios de precio) está terminada. Se ha iniciado la **fase 2**: infraestructura de conexión JDBC a MySQL y SQLite. Todavía no hay consultas de datos ni DAO.
 
 ## Requisitos
 
 - Java 21.
 - MySQL 8.0.16 o posterior, porque el esquema usa restricciones `CHECK`.
 - Un cliente MySQL que admita `DELIMITER` para ejecutar los scripts.
-- IntelliJ IDEA es opcional. Todavía no hay `pom.xml` ni dependencias Maven, porque en esta fase no se ejecuta JDBC desde Java.
+- Maven (recomendado): hay un `pom.xml` con los drivers `com.mysql:mysql-connector-j:9.2.0` y `org.xerial:sqlite-jdbc:3.49.1.0`. Si no tienes Maven instalado, puedes compilar con `javac` y los dos JAR en el classpath.
+- MySQL debe estar iniciado para la conexión MySQL. Si no lo está, la demostración avisa del error y sigue con SQLite.
 
 ## Organización del proyecto
 
 - `src/`: aplicación original en el paquete por defecto (`Main`, `Gasolinera`, `Cliente`, `Pago`, interfaces y almacenamientos CSV/JSON).
 - `src/gasolinera/dominio/`: modelo nuevo de la ampliación. Estaciones (`Estacion`, `ConfiguracionFacturacion`, `Surtidor`, `TipoCombustible`, `EstadoServicio`, `DemostracionEstaciones`); personal (`Empleado`, `Funcion`, `Cajero`, `Expendedor`, `ResponsableTienda`, `JefeEstacion`, `TipoFuncion`, `AsignacionFuncion`, `CondicionFuncion`, `CondicionCajero`, `CondicionExpendedor`, `CondicionResponsableTienda`, `CondicionJefeEstacion`, `DemostracionPersonal`); clientes y tarjetas (`Cliente`, `TarjetaFidelizacion`, `DemostracionClientes`); tienda (`Producto`, `ProductoEnvasado`, `ProductoGranel`, `ModalidadProducto`, `EstadoProducto`, `LineaTicket`, `DemostracionProductos`); proveedores (`Proveedor`, `AcuerdoSuministro`, `DemostracionProveedores`); campañas (`Campania`, `InscripcionCampania`, `DemostracionCampanias`); ventas (`Venta`, `LineaVenta`, `Cobro`, `EstadoVenta`, `MedioPago`, `DemostracionVentas`); devoluciones (`Devolucion`, `DemostracionDevoluciones`); incidencias (`Incidencia`, `EstadoIncidencia`, `DemostracionIncidencias`); además de `Validaciones`.
   El `Cliente` de este paquete es una clase nueva: no sustituye al `Cliente` del paquete por defecto que usan los almacenamientos CSV/JSON.
-- `src/gasolinera/persistencia/`: espacio reservado para la fase JDBC. Todavía no existe.
+- `src/gasolinera/persistencia/`: `ConexionMySQL` y `ConexionSQLite` (fase 2). Solo abren y cierran conexiones; no ejecutan consultas de datos.
 - `sql/`: scripts MySQL.
 
 ## Cómo se gestiona «El encargo»
@@ -27,15 +28,54 @@ Esta es la **fase 1**: diseño relacional, clases del dominio y registro automá
 | La persistencia MySQL debe convivir con CSV y JSON | MySQL será una implementación más detrás de las interfaces existentes. CSV y JSON siguen funcionando y **no se sincronizan** entre sí. | Cumplido en el diseño; implementación en fase 2 |
 | Revisar las interfaces existentes | `I_AlmacenamientoCliente` e `I_AlmacenamientoPago` **no se modifican**. Las futuras clases MySQL las implementarán tal cual. Si más adelante hiciera falta ampliarlas, se justificará y se probará en todas las implementaciones. | Revisado, sin cambios |
 | Separar modelo, lógica y almacenamiento | `Gasolinera` coordina la aplicación a través de las interfaces. Las clases de `gasolinera.dominio` no leen ficheros ni ejecutan SQL. Los almacenamientos solo se encargan de guardar y consultar. | Cumplido |
-| Registro automático de cambios de precio | Se hará con un **trigger en MySQL**, no en Java, en `02_triggers.sql` (apartado específico del enunciado). | Pendiente de su apartado |
-| No ejecutar consultas JDBC todavía | No se añade driver, ni `ConexionMySQL`, ni métodos de inserción/consulta desde Java. | Cumplido |
+| Registro automático de cambios de precio | Se hace con un **trigger en MySQL**, no en Java, en `02_triggers.sql` (apartado específico del enunciado). | Completo en el script; pendiente de ejecutar en MySQL real |
+| No ejecutar consultas JDBC todavía | Hay drivers y `ConexionMySQL`/`ConexionSQLite`, pero solo abren conexiones. No hay DAO, `PreparedStatement` ni consultas de datos. | Cumplido: la fase 2 solo abre conexiones |
 
 ## Persistencia actual y futura
 
 - `Main` usa JSON por defecto (`clientes.json` y `pagos.json`). Las implementaciones CSV siguen disponibles.
 - `MigraCSVToJson` copia los datos de CSV a JSON sin borrar los originales; exige que los JSON de destino estén vacíos.
-- En la fase 2 se creará `gasolinera.persistencia` con `ConexionMySQL` y las implementaciones de las interfaces. `Main` elegirá qué implementación usar.
-- La configuración de la conexión se hará con las variables de entorno `GASOLINERA_MYSQL_URL`, `GASOLINERA_MYSQL_USER` y `GASOLINERA_MYSQL_PASSWORD`. No se guardarán credenciales en el código ni en el repositorio.
+- Ya existe `gasolinera.persistencia` con `ConexionMySQL` y `ConexionSQLite`. Todavía no hay implementaciones MySQL de las interfaces ni cambios en `Main`.
+- La configuración de MySQL se lee de `GASOLINERA_MYSQL_URL`, `GASOLINERA_MYSQL_USER` y `GASOLINERA_MYSQL_PASSWORD`. El código contiene solo valores de ejemplo del aula; nunca credenciales reales ni la contraseña en los mensajes.
+
+## Fase 2: conexiones JDBC
+
+### Clases nuevas
+
+- `gasolinera.persistencia.ConexionMySQL`: constructor privado, `getConnection()` y `getResumenConfiguracion()`. Lee las tres variables de entorno con `System.getenv(...)`. La URL por defecto es `jdbc:mysql://localhost:3306/gasolinera_mysql?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC`, el usuario `gasolinera` y la clave `1234` (ejemplos de la Práctica 2, adaptados a la base de esta práctica).
+- `gasolinera.persistencia.ConexionSQLite`: usa `jdbc:sqlite:gasolinera.sqlite` en el directorio desde el que se ejecuta. Si el fichero no existe, lo crea vacío y ejecuta `PRAGMA foreign_keys = ON` en cada conexión, porque SQLite desactiva las claves foráneas de forma predeterminada. `getRutaArchivo()` devuelve la ruta absoluta.
+- `gasolinera.dominio.DemostracionConexiones`: abre y cierra las dos conexiones con `try-with-resources` y muestra gestor, versión, driver, URL, `isValid`, auto-commit, la ruta absoluta del fichero SQLite y el valor del `PRAGMA`. Si MySQL falla, imprime el motivo, el `SQLState`, el código, el lugar (clase, método y línea), la pila y cómo corregirlo, y continúa con SQLite. Solo falla si falla SQLite.
+
+Quien llama a `getConnection()` debe cerrar la conexión, por ejemplo:
+
+```java
+try (Connection conexion = ConexionMySQL.getConnection()) {
+    // operaciones futuras
+}
+```
+
+### Configurar las variables de entorno
+
+Antes de ejecutar, define los valores de tu equipo. En PowerShell:
+
+```text
+$env:GASOLINERA_MYSQL_URL = "jdbc:mysql://localhost:3306/gasolinera_mysql"
+$env:GASOLINERA_MYSQL_USER = "gasolinera"
+$env:GASOLINERA_MYSQL_PASSWORD = "1234"
+```
+
+En IntelliJ IDEA: `Run > Edit Configurations > Environment variables`. No hay que editar el código: las clases ya leen las variables. Si no las defines, se usan los valores de ejemplo indicados arriba. Para comprobarlo en PowerShell: `echo $env:GASOLINERA_MYSQL_USER`.
+
+### Comandos con Maven
+
+Situados en esta carpeta:
+
+```text
+mvn clean compile
+mvn -q exec:java -Dexec.mainClass=gasolinera.dominio.DemostracionConexiones
+```
+
+En este ordenador Maven no está instalado. La comprobación se ha hecho con `javac` y los dos JAR descargados en una carpeta temporal; el `pom.xml` queda preparado para cualquier otro dispositivo con Maven.
 
 ## Scripts SQL
 
@@ -50,10 +90,10 @@ Los scripts no desactivan claves foráneas.
 
 ## Compilación y demostración
 
-En IntelliJ se puede ejecutar `Main`, `gasolinera.dominio.DemostracionEstaciones`, `gasolinera.dominio.DemostracionPersonal`, `gasolinera.dominio.DemostracionClientes`, `gasolinera.dominio.DemostracionProductos`, `gasolinera.dominio.DemostracionProveedores`, `gasolinera.dominio.DemostracionCampanias`, `gasolinera.dominio.DemostracionVentas`, `gasolinera.dominio.DemostracionDevoluciones` o `gasolinera.dominio.DemostracionIncidencias`. Desde una terminal, situados en esta carpeta:
+En IntelliJ se puede ejecutar `Main`, `gasolinera.dominio.DemostracionEstaciones`, `gasolinera.dominio.DemostracionPersonal`, `gasolinera.dominio.DemostracionClientes`, `gasolinera.dominio.DemostracionProductos`, `gasolinera.dominio.DemostracionProveedores`, `gasolinera.dominio.DemostracionCampanias`, `gasolinera.dominio.DemostracionVentas`, `gasolinera.dominio.DemostracionDevoluciones`, `gasolinera.dominio.DemostracionIncidencias` o `gasolinera.dominio.DemostracionConexiones`. Desde una terminal, situados en esta carpeta:
 
 ```text
-javac -encoding UTF-8 -d out src/*.java src/gasolinera/dominio/*.java
+javac -encoding UTF-8 -cp "<carpeta de JARs>\mysql-connector-j-9.2.0.jar;<carpeta de JARs>\sqlite-jdbc-3.49.1.0.jar" -d out src/*.java src/gasolinera/dominio/*.java src/gasolinera/persistencia/*.java
 java -cp out gasolinera.dominio.DemostracionEstaciones
 java -cp out gasolinera.dominio.DemostracionPersonal
 java -cp out gasolinera.dominio.DemostracionClientes
@@ -63,7 +103,10 @@ java -cp out gasolinera.dominio.DemostracionCampanias
 java -cp out gasolinera.dominio.DemostracionVentas
 java -cp out gasolinera.dominio.DemostracionDevoluciones
 java -cp out gasolinera.dominio.DemostracionIncidencias
+java -cp "out;<carpeta de JARs>\mysql-connector-j-9.2.0.jar;<carpeta de JARs>\sqlite-jdbc-3.49.1.0.jar" gasolinera.dominio.DemostracionConexiones
 ```
+
+Si solo quieres compilar el dominio de la fase 1, el comando antiguo sigue siendo válido: `javac -encoding UTF-8 -d out src/*.java src/gasolinera/dominio/*.java`. Las nueve demostraciones siguen funcionando igual.
 
 La demostración de estaciones crea dos estaciones con su ficha de facturación y sus surtidores, reserva números de ticket y comprueba que se rechazan un número visible repetido, la retirada del último surtidor y una segunda ficha de facturación. La de personal se describe más abajo.
 
@@ -343,12 +386,11 @@ Se ha ejecutado un programa temporal **fuera del proyecto** que trabaja sobre co
 - JSON: los ficheros del proyecto están vacíos. Sobre copias vacías se da de alta 1 cliente y 1 pago con importe 12.34, y se vuelven a leer correctamente.
 - Los hashes SHA256 de `clientes.csv`, `pagos.csv`, `clientes.json` y `pagos.json` del proyecto son idénticos antes y después de la comprobación.
 
-También se ha compilado todo el proyecto con Java 21 (59 ficheros `.java`) y se han ejecutado las nueve demostraciones (`DemostracionEstaciones`, `DemostracionPersonal`, `DemostracionClientes`, `DemostracionProductos`, `DemostracionProveedores`, `DemostracionCampanias`, `DemostracionVentas`, `DemostracionDevoluciones` y `DemostracionIncidencias`) sin errores.
+También se ha compilado todo el proyecto con Java 21 y se han ejecutado las nueve demostraciones (`DemostracionEstaciones`, `DemostracionPersonal`, `DemostracionClientes`, `DemostracionProductos`, `DemostracionProveedores`, `DemostracionCampanias`, `DemostracionVentas`, `DemostracionDevoluciones` y `DemostracionIncidencias`) sin errores.
 
 ## Pendiente
 
-- Resto de apartados del modelo relacional y de las clases Java.
-- Ejecutar `01_esquema.sql` en MySQL para comprobar que las restricciones funcionan en la Base de Datos real.
-- `02_triggers.sql`, `03_datos.sql` y `04_comprobaciones.sql`.
-- Implementación de las reglas que no garantizan por sí solas las restricciones SQL (alta conjunta, último surtidor, etc.).
-- Persistencia MySQL en la fase 2: driver, conexión e implementaciones de las interfaces.
+- Ejecutar `01_esquema.sql`, `02_triggers.sql`, `03_datos.sql` y `04_comprobaciones.sql` en un MySQL real y leer los resultados.
+- Crear los DAO y las implementaciones MySQL de `I_AlmacenamientoCliente` e `I_AlmacenamientoPago`, y conectarlos a `Main`, siguiendo las tres operaciones de `docs/08_operaciones_jdbc_futuras.md`.
+- Repetir dentro de las transacciones JDBC las reglas que MySQL no garantiza por sí solo (alta conjunta, último surtidor, etc.), documentadas en `docs/07_reglas_de_negocio.md`.
+- Migrar los datos CSV/JSON a MySQL conservando los ficheros originales.
