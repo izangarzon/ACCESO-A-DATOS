@@ -30,8 +30,6 @@
 
 - Evitar repetir código innecesariamente.
 
-- No acceder a los ficheros secretos con variables de entorno.
-
 - No complicar el código con soluciones demasiado avanzadas.
 
 - Utilizar estructuras básicas de Java siempre que sea posible.
