@@ -167,11 +167,11 @@ Revisa antes el contenido con `git status` y `git diff`.
 
 | ID | Bloque Fase 1 | Usuario / objetivo | Condiciones de aceptación | Comprobación desde menú | Casos que debe rechazar | Control | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HU-66 | Historial precios | Como responsable quiero que un cambio real de precio genere historial automático. | Al cambiar precio, se guarda precio anterior, nuevo y fecha/hora. | Cambiar precio y consultar historial. | No registrar cambio real. | MySQL: trigger. Java: solo ejecuta UPDATE del producto. | Pendiente |
-| HU-67 | Historial precios | Como responsable quiero que no se genere historial si el precio no cambia o solo cambia la descripción. | Mismo precio o cambio no relacionado no crea fila. | Guardar mismo precio; cambiar descripción. | Fila falsa en historial. | MySQL: condición del trigger. | Pendiente |
-| HU-68 | Historial precios | Como responsable quiero comprobar el trigger también desde SQL externo. | Una modificación directa en BD genera historial igualmente. | Ejecutar UPDATE en MySQL y consultar historial. | Que solo funcione desde Java. | MySQL: trigger en BD. | Pendiente |
-| HU-69 | Historial precios | Como responsable quiero que un rollback deshaga precio e historial. | Si la transacción falla, no queda ni el precio nuevo ni la entrada histórica. | Provocar fallo tras cambiar precio dentro de transacción. | Historial huérfano tras rollback. | MySQL: transacción/trigger. Java: rollback. | Pendiente |
-| HU-70 | Trazabilidad | Como responsable quiero que tickets antiguos conserven su precio cobrado. | Consultar ticket antiguo tras cambios de catálogo muestra el precio original. | Comparar ticket antes/después de cambiar precio. | Ticket recalculado. | MySQL: precio en linea_venta. Java: no recalcular. | Pendiente |
+| HU-66 | Historial precios | Como responsable quiero que un cambio real de precio genere historial automático. | Al cambiar precio, se guarda precio anterior, nuevo y fecha/hora. | Cambiar precio y consultar historial. | No registrar cambio real. | MySQL: trigger. Java: solo ejecuta UPDATE del producto. | Hecha (trigger SQL listo; pendiente de ejecutar con MySQL) |
+| HU-67 | Historial precios | Como responsable quiero que no se genere historial si el precio no cambia o solo cambia la descripción. | Mismo precio o cambio no relacionado no crea fila. | Guardar mismo precio; cambiar descripción. | Fila falsa en historial. | MySQL: condición del trigger. | Hecha (trigger SQL listo; pendiente de ejecutar con MySQL) |
+| HU-68 | Historial precios | Como responsable quiero comprobar el trigger también desde SQL externo. | Una modificación directa en BD genera historial igualmente. | Ejecutar UPDATE en MySQL y consultar historial. | Que solo funcione desde Java. | MySQL: trigger en BD. | Hecha (trigger SQL listo; pendiente de ejecutar con MySQL) |
+| HU-69 | Historial precios | Como responsable quiero que un rollback deshaga precio e historial. | Si la transacción falla, no queda ni el precio nuevo ni la entrada histórica. | Provocar fallo tras cambiar precio dentro de transacción. | Historial huérfano tras rollback. | MySQL: transacción/trigger. Java: rollback. | Hecha (trigger SQL listo; pendiente de ejecutar con MySQL) |
+| HU-70 | Trazabilidad | Como responsable quiero que tickets antiguos conserven su precio cobrado. | Consultar ticket antiguo tras cambios de catálogo muestra el precio original. | Comparar ticket antes/después de cambiar precio. | Ticket recalculado. | MySQL: precio en linea_venta. Java: no recalcular. | Hecha (cubierta por diseño/código listo; pendiente de ejecutar con MySQL) |
 
 ## Bloque L — Casos de error y controles transversales
 
@@ -272,22 +272,31 @@ los servicios comprueban antes de insertar que existan estaciones, empleados,
 clientes, productos, funciones y campañas. Las claves foráneas de MySQL son la
 última barrera.
 
+HU-66 a HU-70 tampoco necesitan código Java nuevo: el trigger
+`sql/02_triggers.sql` (`trg_producto_precio_historial`) se ejecuta AFTER UPDATE
+sobre `producto` y solo inserta en `historial_precio` cuando
+`NEW.precio_venta <> OLD.precio_venta` (HU-66 y HU-67). Al vivir en MySQL, también
+funciona desde Workbench/SQL externo (HU-68). Como la operación va en transacción
+InnoDB, un `ROLLBACK` deshace el precio nuevo y la fila del historial (HU-69).
+HU-70 queda cubierta porque `linea_venta` guarda `precio_unitario` e `importe` al
+vender y el código no los recalcula nunca desde el catálogo.
+
 Comprobaciones realizadas **sin MySQL**:
 
-- Compilación de todo el proyecto con `javac` y los drivers disponibles: sin errores tras cada bloque (CORTE-1, HU-11..15, HU-16..23, HU-24..28, HU-30..35, HU-36..40, HU-41..45, HU-46..53 y HU-54..60).
+- Compilación de todo el proyecto con `javac` y los drivers disponibles: sin errores tras cada bloque (CORTE-1, HU-11..15, HU-16..23, HU-24..28, HU-30..35, HU-36..40, HU-41..45, HU-46..53, HU-54..60 y HU-61..65).
 - Ejecución de `Main`, opción `4` (ver configuración) y opción `0` (salir): el menú se muestra y cierra correctamente.
 - Menú con opciones `1` a `20` y `0`: se muestra correctamente. Se ha comprobado entrar y volver de los submenús `15` (campañas), `16` (personal), `17` (ventas), `18` (devoluciones) y `19` (incidencias).
 - Los comentarios de Java indican qué hace cada clase/método, qué variables de entorno hay que definir y qué ocurre si falla la conexión o un dato.
 
-Pendiente de comprobar **con MySQL encendido**:
+Pendiente de comprobar **con MySQL encendido** (ver detalle en `docs/12_verificacion_corte1.md`):
 
-- Ejecutar la opción `3` para preparar la base de datos de pruebas.
-- Ejecutar la opción `1` para dar de alta una estación completa.
-- Ejecutar la opción `2` para listar estaciones con ficha y surtidores.
-- Probar un fallo controlado (por ejemplo código de estación repetido) y verificar que no queda alta parcial.
-- Añadir un segundo surtidor y borrar uno; intentar borrar el último (HU-11 y HU-13).
-- Editar estación/ficha y comprobar que no se crea una segunda ficha (HU-12 y HU-14).
-- Cambiar el estado de un surtidor y verlo en el listado (HU-15).
-- Dar de alta un cliente solo con email y otro solo con teléfono (HU-25); intentar uno sin ninguno.
-- Dar de alta dos tarjetas libres y asignar una a un cliente (HU-26, HU-27); intentar asignar la misma tarjeta a otro cliente.
-- Consultar clientes con tarjeta, sin tarjeta y tarjetas libres (HU-28).
+- Opción `3`: preparar BD; opción `1`/`2`: alta/listado de estación completa y rollback ante error.
+- HU-11..15: añadir/editar/borrar surtidores y cambio de estado (sin poder borrar el último).
+- HU-24..29: clientes/tarjetas y venta anónima (`cliente_id` null).
+- HU-30..40: productos, historial de precios, proveedores y acuerdos.
+- HU-41..45: campañas e inscripciones (incluida fecha fuera de periodo y duplicado).
+- HU-16..23: personal, periodos de función, cierre de historial, cambio de estación y supervisión sin ciclos.
+- HU-46..53: ventas con líneas, cobros parciales/exactos y ticket con precio cobrado.
+- HU-54..60: devoluciones parciales/sucesivas, precio cobrado, aptitud y prueba simultánea HU-57 (`FOR UPDATE`).
+- HU-61..65: incidencias (misma estación, sin responsable, resolución y consultas).
+- HU-66..70: trigger desde menú y desde SQL externo, rollback y trazabilidad de tickets antiguos.

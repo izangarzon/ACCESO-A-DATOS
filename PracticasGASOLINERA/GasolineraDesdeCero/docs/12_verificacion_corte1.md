@@ -1,9 +1,9 @@
-# Verificación del apartado 2 (hasta incidencias y controles)
+# Verificación del apartado 2 (hasta incidencias, controles y trigger)
 
 Guía para comprobar las historias implementadas del apartado 2 sin escribir SQL a
 mano: CORTE-1 (HU-01, HU-02, HU-06, HU-07, HU-09, HU-10), HU-11 a HU-15,
 HU-16 a HU-23, HU-24 a HU-29, HU-30 a HU-35, HU-36 a HU-40, HU-41 a HU-45,
-HU-46 a HU-53, HU-54 a HU-60, HU-61 a HU-65 y los controles HU-71 y HU-72.
+HU-46 a HU-53, HU-54 a HU-60, HU-61 a HU-65, HU-66 a HU-70 y los controles HU-71 y HU-72.
 Este documento acompaña a `docs/10_historias_usuario.md`.
 
 ## 1. Qué se ha implementado
@@ -32,6 +32,11 @@ Este documento acompaña a `docs/10_historias_usuario.md`.
   (HU-61 a HU-65).
 - Mensajes de error claros y comprobación de ids inexistentes antes de insertar
   (HU-71 y HU-72).
+- Trigger de historial de precios: el cambio real de precio genera historial,
+  un cambio sin variación no, y un ROLLBACK deshace precio e historial
+  (HU-66 a HU-69, `sql/02_triggers.sql`).
+- Trazabilidad de tickets: las líneas guardan el precio cobrado y no se
+  recalculan al cambiar el catálogo (HU-70).
 - Utilidad para ejecutar los scripts SQL (`src/gasolinera/persistencia/PrepararBD.java`).
 
 ## 2. Variables de entorno
@@ -99,8 +104,10 @@ java -cp "target\classes;RUTA\mysql-connector-j.jar;RUTA\sqlite-jdbc.jar" Main
 | 19 | `17` | Ventas y cobros | Registrar una venta con cliente y otra anónima; cobrar una parte (debe quedar pendiente), cobrar el resto (debe pasar a PAGADA); intentar cobrar de más (debe fallar); consultar ticket con líneas y cobros. |
 | 20 | `18` | Devoluciones | Devolver parte de una línea pagada; repetir otra devolución válida; intentar superar lo comprado (debe fallar); cambiar el precio del producto y comprobar que el reintegro sigue usando el precio cobrado; consultar devoluciones por ticket y por línea; probar HU-57 desde dos terminales. |
 | 21 | `19` | Incidencias | Abrir una incidencia (sin responsable); asignar empleado de otra estación (debe fallar); asignar uno de la misma; dejarla sin responsable; volver a asignar; resolver; consultar por estado, estación, empleado y sin responsable; intentar modificar una resuelta (debe fallar). |
-| 22 | `20` | Clientes y pagos | Deben funcionar las opciones antiguas de CSV/JSON. |
-| 23 | `0` | Salir | “Hasta pronto.” y termina. |
+| 22 | `13` + SQL | Historial precios (HU-66..69) | Cambiar precio de un producto: debe aparecer una fila nueva en historial. Repetir el mismo precio: no debe crear fila. Desde MySQL Workbench ejecutar `UPDATE producto SET precio_venta = ... WHERE ...` y consultar `historial_precio`: debe aparecer la fila (HU-68). En una transacción SQL hacer UPDATE y luego `ROLLBACK`: no deben quedar ni precio nuevo ni fila nueva (HU-69). |
+| 23 | `17` + `13` | Trazabilidad (HU-70) | Consultar un ticket antiguo, cambiar el precio del producto en la opción 13 y volver a consultar el ticket: la línea debe mostrar el precio cobrado original. |
+| 24 | `20` | Clientes y pagos | Deben funcionar las opciones antiguas de CSV/JSON. |
+| 25 | `0` | Salir | “Hasta pronto.” y termina. |
 
 Datos de ejemplo para la prueba 3:
 
@@ -263,7 +270,47 @@ Consultas:
   Intentar asignar o liberar después de resuelta: debe fallar
 ```
 
-## 5. Qué ocurre si falla algo
+## 5. Cómo comprobar CSV/JSON y Pagos (funcionalidad anterior)
+
+La opción `20` abre el submenú antiguo de clientes/pagos. No usa MySQL y no borra
+los datos antiguos.
+
+- **JSON (clientes):** `data/clientes.json` (o la ruta que use `Gasolinera` en tu
+  ejecución). Prueba: opción `20` -> alta/listar/buscar clientes. Deben verse los
+  clientes ya guardados de la Fase 1.
+- **CSV (pagos):** `data/pagos.csv`. Prueba: opción `20` -> procesar pago y
+  consultar pagos. Los pagos nuevos se añaden al CSV y los anteriores siguen ahí.
+- **Ambas alternativas:** se pueden consultar pagos filtrando por matrícula/fecha
+  (CSV) y listar clientes (JSON) en la misma ejecución. No hace falta preparar
+  MySQL para esta opción.
+
+Si falta un fichero, la app lo crea o muestra el error correspondiente según el
+caso; la funcionalidad MySQL es independiente.
+
+## 6. Controles: qué aplica MySQL y qué aplica Java
+
+| Regla / caso | MySQL | Java |
+| --- | --- | --- |
+| Claves técnicas y FKs | PK/FK en todas las tablas; evitan referencias inexistentes (HU-72). | Los servicios comprueban antes el id y muestran mensaje claro (HU-71). |
+| Unicidad de códigos/referencias | UNIQUE (estación, empleado, DNI, función, cliente, tarjeta, producto, proveedor, campaña, ticket, incidencia, etc.). | Se comprueba antes en algunos casos para dar mensaje amigable; si llega a SQL, se muestra SQLState/código. |
+| Estación + ficha + primer surtidor | FK y NOT NULL. | Transacción en `ServicioEstaciones.altaEstacionCompleta()`; `rollback` si falla algo (HU-07/09). |
+| No borrar el último surtidor | — | `ServicioEstaciones.bajaSurtidor()` bloquea estación con `FOR UPDATE`, cuenta y rechaza (HU-13). |
+| Al menos un contacto de cliente/empleado | CHECK en tablas `cliente` y `empleado`. | Validación previa en servicios (HU-25/HU-16). |
+| Tarjeta única por cliente / no reasignar ocupada | UNIQUE en `cliente_id` y UPDATE condicionado. | `ServicioClientes.asignarTarjeta()` valida dominio y filas actualizadas (HU-27). |
+| Precio vigente en producto; histórico aparte | `historial_precio` + trigger AFTER UPDATE. | Java solo hace UPDATE del precio; no inserta historial (HU-35/HU-66..69). |
+| Historial solo si cambia el precio | Trigger `IF NEW.precio_venta <> OLD.precio_venta`. | — |
+| No editar/borrar historial desde app | — | `CambioPrecio` sin setters; no hay DAO de borrado/update de historial (HU-52/HU-66..70). |
+| Acuerdo vigente único por proveedor/producto y no borrar último | Índices/estructura y FK. | `ServicioProveedores` controla vigencia/baja del último acuerdo (HU-36..40). |
+| Inscripción campaña no duplicada / dentro de periodo | UNIQUE(cliente,campaña) y FK. | `ServicioCampanias` valida periodo y duplicado (HU-42..45). |
+| Periodos de función no solapados (misma función) | FK/CHECK fechas. | `AsignacionFuncionDAO.existeSolape()` + validación de fechas (HU-17..19). |
+| Supervisor sin auto-ciclo | FK y CHECK `supervisor_id <> id`. | `ServicioPersonal.asignarSupervisor()` recorre la cadena y rechaza ciclos indirectos (HU-21). |
+| Venta/líneas/cobros coherentes | FK, CHECK importes>0, UNIQUE(venta,orden), `estado` CHECK. | Transacción al registrar venta; copia precio vigente a línea; suma cobros y solo marca PAGADA si es exacta (HU-46..53). |
+| Venta anónima | `cliente_id` nullable. | Se pasa `null` si el usuario deja el cliente vacío (HU-29/HU-47). |
+| Devolución no excede lo comprado | CHECK cantidad/importe. | Transacción + `SELECT ... FOR UPDATE` en línea, suma devoluciones anteriores, valida modalidad y precio cobrado (HU-54..60). |
+| Incidencia responsable de la misma estación | FK nullable y CHECK estado/responsable. | `ServicioIncidencias` compara IDs de estación y controla estados (HU-61..65). |
+| Errores comprensibles | Devuelve códigos/SQLState. | `Menu.mostrarError()` muestra mensaje y no cierra la app (HU-71). |
+
+## 7. Qué ocurre si falla algo
 
 | Situación | Mensaje / comportamiento | Cómo corregirlo |
 | --- | --- | --- |
@@ -302,13 +349,14 @@ Consultas:
 | Estado de consulta mal escrito | “Estado no válido. Escribe ABIERTA, EN_CURSO o RESUELTA.” | Escribir uno de esos tres valores. |
 | Scripts no encontrados | “No se encuentra el fichero: …\sql\...” | Ejecutar desde `PracticasGASOLINERA/GasolineraDesdeCero`. |
 
-## 6. Estado real de la verificación
+## 8. Estado real de la verificación
 
 - Compilación con `javac` tras cada bloque (CORTE-1, HU-11..15, HU-16..23,
   HU-24..28, HU-30..35, HU-36..40, HU-41..45, HU-46..53, HU-54..60 y HU-61..65): **correcta**.
 - Menú con opciones `1` a `20`, opción `4`, submenús `15`, `16`, `17`, `18` y `19`
   (entrar y volver) y opción `0`: **probados sin MySQL**.
 - Opciones `1`, `2`, `3`, `5` a `19`: **código listo, pendiente de probar con MySQL encendido**.
+- HU-66 a HU-70: trigger `sql/02_triggers.sql` revisado y documentación/pruebas añadidas; **pendiente de ejecutar con MySQL** (HU-68 y HU-69 requieren prueba manual en SQL).
 - Opción `20` (CSV/JSON): funcionalidad antigua conservada; se comprueba con MySQL o sin él.
 
 Cuando se ejecuten con MySQL, marca los resultados aquí y actualiza los estados
@@ -357,3 +405,12 @@ validación y, si es un error SQL, el SQLState y el código MySQL; la aplicació
 se cierra. Antes de insertar, los servicios comprueban que existan los ids
 relacionados (estación, empleado, cliente, producto, función, campaña) y las
 claves foráneas impiden filas huérfanas si se intenta saltar esa comprobación.
+
+Nota sobre trigger e historial (HU-66 a HU-70): `sql/02_triggers.sql` crea
+`trg_producto_precio_historial`. Solo guarda historial si el precio nuevo es
+distinto al anterior (`NEW.precio_venta <> OLD.precio_venta`), por eso no se
+genera fila al cambiar solo la descripción ni al guardar el mismo precio. El
+trigger está en MySQL, así que HU-68 se comprueba con un `UPDATE` hecho fuera de
+Java. HU-69 se comprueba con `START TRANSACTION; UPDATE ...; ROLLBACK;` y luego
+consultando `producto` e `historial_precio`. HU-70 ya se puede ver en el menú:
+el ticket conserva el precio cobrado aunque el catálogo cambie.
