@@ -290,7 +290,7 @@ public class Menu {
         System.out.println("\n--- Configuración MySQL ---");
         System.out.println(ConexionMySQL.getResumenConfiguracion());
         System.out.println("Variables esperadas: GASOLINERA_MYSQL_URL, GASOLINERA_MYSQL_USER, GASOLINERA_MYSQL_PASSWORD");
-        System.out.println("Si no están definidas, se usan valores de ejemplo (solo para entorno de clase).");
+        System.out.println("Si falta alguna variable, la conexión fallará con un mensaje claro (no hay credenciales por defecto en el código).");
     }
 
     /**

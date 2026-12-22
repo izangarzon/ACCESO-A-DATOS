@@ -2,8 +2,14 @@
 -- Apartado: "Las estaciones y su puesta en servicio".
 -- Requiere MySQL 8.0.16 o posterior para que se apliquen las restricciones CHECK.
 -- Todas las tablas usan InnoDB y una clave primaria formada por un único entero autoincremental.
+--
+-- IMPORTANTE (base de pruebas):
+-- Este script borra y vuelve a crear la base de datos "gasolinera_mysql" para
+-- dejarla en estado inicial. Úsalo solo en la BD de pruebas, nunca en una BD real.
+-- Así se cumple "volver a su estado inicial" ejecutando de nuevo los scripts.
 
-CREATE DATABASE IF NOT EXISTS gasolinera_mysql
+DROP DATABASE IF EXISTS gasolinera_mysql;
+CREATE DATABASE gasolinera_mysql
     CHARACTER SET utf8mb4;
 
 USE gasolinera_mysql;

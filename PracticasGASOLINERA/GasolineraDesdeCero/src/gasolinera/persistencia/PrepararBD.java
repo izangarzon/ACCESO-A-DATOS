@@ -12,15 +12,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Utilidad para preparar la base de datos de pruebas de la Fase 2 (HU-07).
+ * Utilidad para preparar/restablecer la base de datos de pruebas de la Fase 2 (HU-07/RA2.e).
+ * Ejecuta las sentencias DDL/DML necesarias y deja la BD en su estado inicial.
+ * La BD de pruebas se configura por variables de entorno (sin credenciales reales en Git).
  *
  * Ejecuta en orden:
- *   1. sql/01_esquema.sql   -> crea base y tablas
+ *   1. sql/01_esquema.sql   -> borra/crea la BD de pruebas y crea tablas
  *   2. sql/02_triggers.sql  -> crea trigger de historial de precios
  *   3. sql/03_datos.sql     -> carga datos de ejemplo
  *
  * ANTES DE EJECUTAR:
- * - Configura las variables de entorno (las mismas que ConexionMySQL):
+ * - Configura las variables de entorno (obligatorias, sin valores por defecto):
  *     GASOLINERA_MYSQL_URL      (ejemplo: jdbc:mysql://localhost:3306/gasolinera_mysql?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC)
  *     GASOLINERA_MYSQL_USER     (ejemplo: gasolinera)
  *     GASOLINERA_MYSQL_PASSWORD (ejemplo: 1234)
@@ -36,7 +38,7 @@ import java.util.List;
 public class PrepararBD {
 
     public static void main(String[] args) {
-        System.out.println("=== Preparación de la base de datos de pruebas ===");
+        System.out.println("=== Preparación/restablecimiento de la base de datos de pruebas ===");
         System.out.println("Configuración: " + ConexionMySQL.getResumenConfiguracion());
         System.out.println();
 
@@ -51,7 +53,7 @@ public class PrepararBD {
                 ejecutarScript(script);
             }
             System.out.println();
-            System.out.println("Base de datos preparada correctamente.");
+            System.out.println("Base de datos preparada/restablecida correctamente.");
             System.out.println("Puedes ejecutar ahora la aplicación con el menú.");
         } catch (Exception e) {
             // Mostramos un mensaje claro para que se pueda corregir.
@@ -97,10 +99,9 @@ public class PrepararBD {
      * intentamos conectar al servidor sin indicar base de datos.
      */
     private static Connection abrirConexionParaScripts() throws SQLException {
-        String url = valorConfigurado("GASOLINERA_MYSQL_URL",
-                "jdbc:mysql://localhost:3306/gasolinera_mysql?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC");
-        String usuario = valorConfigurado("GASOLINERA_MYSQL_USER", "gasolinera");
-        String clave = valorConfigurado("GASOLINERA_MYSQL_PASSWORD", "1234");
+        String url = leerVariableObligatoria("GASOLINERA_MYSQL_URL");
+        String usuario = leerVariableObligatoria("GASOLINERA_MYSQL_USER");
+        String clave = leerVariableObligatoria("GASOLINERA_MYSQL_PASSWORD");
 
         try {
             return DriverManager.getConnection(url, usuario, clave);
@@ -138,10 +139,12 @@ public class PrepararBD {
         return antes + parametros;
     }
 
-    private static String valorConfigurado(String variable, String valorPorDefecto) {
-        String valor = System.getenv(variable);
+    private static String leerVariableObligatoria(String nombre) throws SQLException {
+        String valor = System.getenv(nombre);
         if (valor == null || valor.isBlank()) {
-            return valorPorDefecto;
+            throw new SQLException("Falta la variable de entorno " + nombre
+                    + ". Configúrala antes de ejecutar (PowerShell/IntelliJ). "
+                    + "No se guardan credenciales en el código.");
         }
         return valor;
     }

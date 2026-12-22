@@ -36,13 +36,13 @@ La **fase 1** (diseño relacional, clases del dominio y trigger de cambios de pr
 - `Main` usa JSON por defecto (`clientes.json` y `pagos.json`). Las implementaciones CSV siguen disponibles.
 - `MigraCSVToJson` copia los datos de CSV a JSON sin borrar los originales; exige que los JSON de destino estén vacíos.
 - Ya existe `gasolinera.persistencia` con `ConexionMySQL` y `ConexionSQLite`. Todavía no hay implementaciones MySQL de las interfaces ni cambios en `Main`.
-- La configuración de MySQL se lee de `GASOLINERA_MYSQL_URL`, `GASOLINERA_MYSQL_USER` y `GASOLINERA_MYSQL_PASSWORD`. El código contiene solo valores de ejemplo del aula; nunca credenciales reales ni la contraseña en los mensajes.
+- La configuración de MySQL se lee de `GASOLINERA_MYSQL_URL`, `GASOLINERA_MYSQL_USER` y `GASOLINERA_MYSQL_PASSWORD`. No hay credenciales por defecto en el código: si falta alguna variable, la app muestra un error claro. No se guarda la contraseña en mensajes ni en Git.
 
 ## Fase 2: conexiones JDBC
 
 ### Clases nuevas
 
-- `gasolinera.persistencia.ConexionMySQL`: constructor privado, `getConnection()` y `getResumenConfiguracion()`. Lee las tres variables de entorno con `System.getenv(...)`. La URL por defecto es `jdbc:mysql://localhost:3306/gasolinera_mysql?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC`, el usuario `gasolinera` y la clave `1234` (ejemplos de la Práctica 2, adaptados a la base de esta práctica).
+- `gasolinera.persistencia.ConexionMySQL`: constructor privado, `getConnection()` y `getResumenConfiguracion()`. Lee las tres variables de entorno con `System.getenv(...)` y no usa valores por defecto: URL, usuario y contraseña son obligatorios. Si falta alguno, lanza un error claro.
 - `gasolinera.persistencia.ConexionSQLite`: usa `jdbc:sqlite:gasolinera.sqlite` en el directorio desde el que se ejecuta. Si el fichero no existe, lo crea vacío y ejecuta `PRAGMA foreign_keys = ON` en cada conexión, porque SQLite desactiva las claves foráneas de forma predeterminada. `getRutaArchivo()` devuelve la ruta absoluta.
 - `gasolinera.dominio.DemostracionConexiones`: abre y cierra las dos conexiones con `try-with-resources` y muestra gestor, versión, driver, URL, `isValid`, auto-commit, la ruta absoluta del fichero SQLite y el valor del `PRAGMA`. Si MySQL falla, imprime el motivo, el `SQLState`, el código, el lugar (clase, método y línea), la pila y cómo corregirlo, y continúa con SQLite. Solo falla si falla SQLite.
 
@@ -64,7 +64,7 @@ $env:GASOLINERA_MYSQL_USER = "gasolinera"
 $env:GASOLINERA_MYSQL_PASSWORD = "1234"
 ```
 
-En IntelliJ IDEA: `Run > Edit Configurations > Environment variables`. No hay que editar el código: las clases ya leen las variables. Si no las defines, se usan los valores de ejemplo indicados arriba. Para comprobarlo en PowerShell: `echo $env:GASOLINERA_MYSQL_USER`.
+En IntelliJ IDEA: `Run > Edit Configurations > Environment variables`. No hay que editar el código: las clases ya leen las variables. Si no las defines, la conexión fallará con un mensaje indicando qué variable falta. Para comprobarlo en PowerShell: `echo $env:GASOLINERA_MYSQL_USER`.
 
 ### Comandos con Maven
 
@@ -87,6 +87,21 @@ Se ejecutan en este orden sobre un entorno vacío:
 4. `sql/04_comprobaciones.sql`: consultas y pruebas de restricciones. Pendiente.
 
 Los scripts no desactivan claves foráneas.
+
+### Cómo volver la base de pruebas a su estado inicial (RA2.e)
+
+La base de pruebas es `gasolinera_mysql` (se configura por variables de entorno; no se guardan credenciales reales en Git).
+
+Forma recomendada (utilidad Java):
+1. Configura `GASOLINERA_MYSQL_URL`, `GASOLINERA_MYSQL_USER` y `GASOLINERA_MYSQL_PASSWORD`.
+2. Ejecuta `gasolinera.persistencia.PrepararBD` (o la opción `3` del menú).
+3. La utilidad ejecuta en orden `sql/01_esquema.sql`, `sql/02_triggers.sql` y `sql/03_datos.sql`.
+
+Qué hace el reset:
+- `01_esquema.sql` ejecuta `DROP DATABASE IF EXISTS gasolinera_mysql;` y la vuelve a crear (borra tablas y datos de esa BD de pruebas).
+- Después se recrean tablas, trigger y datos de ejemplo.
+
+Si prefieres hacerlo a mano en MySQL, ejecuta los mismos scripts en ese orden sobre un entorno de pruebas. No uses este reset sobre una BD real.
 
 ## Compilación y demostración
 

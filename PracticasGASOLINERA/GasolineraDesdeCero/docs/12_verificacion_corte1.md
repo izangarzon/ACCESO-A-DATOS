@@ -59,9 +59,7 @@ $env:GASOLINERA_MYSQL_PASSWORD = "1234"
 
 En IntelliJ: `Run > Edit Configurations > Environment variables`.
 
-Si no defines las variables, el proyecto usa los **valores de ejemplo del aula**
-que ya estaban en `ConexionMySQL.java`. La opción `4` del menú muestra la URL y
-el usuario, pero **nunca muestra la contraseña**.
+Si no defines las variables, la conexión fallará con un mensaje claro indicando cuál falta (no hay credenciales por defecto en el código). La opción `4` del menú muestra la URL y el usuario configurados, pero **nunca muestra la contraseña**.
 
 ## 3. Cómo ejecutar
 
